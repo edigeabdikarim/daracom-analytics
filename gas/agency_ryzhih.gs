@@ -1,0 +1,542 @@
+/**
+ * Импорт-парсер для подпроекта «Агенство Рыжих Ирина».
+ *
+ * Читает все листы 2026 года из исходной таблицы (даты от 04.01.26 до сегодня),
+ * парсит каждый дневной лист в плоский список транзакций и записывает
+ * в реестр новой таблицы.
+ *
+ * Структура реестра (10 колонок):
+ *   A=Дата, B=ДеньНедели, C=Месяц, D=Блок, E=Категория,
+ *   F=Имя/Описание, G=Сумма, H=Способ оплаты, I=Мастер, J=Источник
+ *
+ * Блоки D:
+ *   Выручка мастера, Материалы мастера, ЗП мастера, Прочая выручка, Ретейл,
+ *   Скидка, Поступление, Расход
+ *
+ * Категория E — заполняется только для Расхода (по словарю).
+ *
+ * Запуск: вручную из меню Apps Script — функция AGRY_importAll().
+ */
+
+const AGRY_SOURCE_ID = '1f4iN9JFofq41NomS4zdd5oG-bNncYVz2ezvnhKDLWY8';
+const AGRY_TARGET_ID = '1cGXMzCKHLnitYMLgMABx2-c7ImVnb7p3XC2yL8ozvR4';
+const AGRY_TARGET_SHEET = 'Реестр 2026';
+const AGRY_NUM_COLS = 10;
+
+const AGRY_NON_MASTER_B = new Set([
+  'Мастер','КЕВИН','ТИДЖИ','Елов:','Елов','Активатор','Порошок',
+  'Краска','Сумма','Удержание сотрудников:','Смена администратора:',
+  'Смена ассистента админа:','ИТОГО','Тотал ЗП мастерам'
+]);
+const AGRY_WEEKDAYS = ['Пн','Вт','Ср','Чт','Пт','Сб','Вс'];
+const AGRY_MONTHS = ['','янв','фев','мар','апр','май','июн','июл','авг','сен','окт','ноя','дек'];
+
+function AGRY_toNum_(v) {
+  if (v == null) return 0;
+  if (typeof v === 'number') return v;
+  let s = String(v).trim().replace(/\s/g, '').replace(',', '.');
+  if (!s || s === '-') return 0;
+  const n = parseFloat(s);
+  return isFinite(n) ? n : 0;
+}
+
+function AGRY_normalizeDate_(dateStr) {
+  const s = String(dateStr).trim();
+  const parts = s.split('.');
+  if (parts.length !== 3) return null;
+  const d = parts[0].replace(/^0+/, '').padStart(2, '0');
+  const m = parts[1].replace(/^0+/, '').padStart(2, '0');
+  let y = parts[2];
+  if (y.length === 2) y = '20' + y;
+  return y + '-' + m + '-' + d;
+}
+
+function AGRY_dowFromIso_(iso) {
+  const parts = iso.split('-').map(Number);
+  const dt = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2]));
+  return AGRY_WEEKDAYS[(dt.getUTCDay() + 6) % 7];
+}
+
+/**
+ * Категория расхода по описанию.
+ * Substring-матчинг по lowercase. Порядок важен — первое совпадение побеждает.
+ */
+function AGRY_categorize_(name) {
+  const s = String(name || '').toLowerCase().trim().replace(/\s+/g, ' ');
+  if (!s) return 'Прочее';
+
+  // ЗП сотрудников (только инкассация на ЗП, не банковская)
+  if (s.indexOf('инкассац') !== -1 && s.indexOf('зп') !== -1) return 'ЗП сотрудников';
+  if (/(^|\s)зп(\s|$)/.test(s)) return 'ЗП сотрудников';
+  if (s.indexOf('за илинур') !== -1) return 'ЗП сотрудников';
+
+  // Банковская инкассация (без "на зп") — отдельная статья, кладём в Прочее
+  if (s.indexOf('инкассац') !== -1) return 'Прочее';
+
+  // Реклама
+  if (s.indexOf('2 гис') !== -1 || s.indexOf('2гис') !== -1) return 'Реклама';
+  if (s.indexOf('таргет') !== -1 || s === 'тарет') return 'Реклама';
+  if (s.indexOf('реклама') !== -1) return 'Реклама';
+  if (s === 'амо' || s === 'ии') return 'Реклама';
+  if (s.indexOf('дизайн сер') !== -1) return 'Реклама';
+  if (s.indexOf('печать стикер') !== -1) return 'Реклама';
+
+  // Коммуналка
+  if (s.indexOf('алсеко') !== -1 || s.indexOf('алексо') !== -1) return 'Коммуналка';
+  if (s.indexOf('энергосбыт') !== -1) return 'Коммуналка';
+  if (s.indexOf('тепловые') !== -1) return 'Коммуналка';
+  if (s.indexOf('алматы су') !== -1) return 'Коммуналка';
+  if (s.indexOf('вода') !== -1 || s.indexOf('вода/мол') !== -1) return 'Коммуналка';
+  if (s === 'свет') return 'Коммуналка';
+  if (s.indexOf('вывоз мусора') !== -1) return 'Коммуналка';
+
+  // Связь
+  if (s.indexOf('казахтелеком') !== -1 || s.indexOf('казактелеком') !== -1 || s.indexOf('кахактелеком') !== -1) return 'Связь';
+  if (s.indexOf('тариф') !== -1) return 'Связь';
+
+  // Охрана
+  if (s.indexOf('охрана') !== -1) return 'Охрана';
+
+  // Парковка
+  if (s.indexOf('парковка') !== -1) return 'Аренда / парковка';
+
+  // Возвраты
+  if (s.indexOf('возврат') !== -1) return 'Возвраты клиентам';
+
+  // Хозы / кухня (включая магазины с продуктами)
+  if (s.indexOf('кофе') !== -1) return 'Хозы / кухня';
+  if (s.indexOf('молоко') !== -1) return 'Хозы / кухня';
+  if (s === 'сахар') return 'Хозы / кухня';
+  if (s.indexOf('фарух чай') !== -1 || s === 'чай') return 'Хозы / кухня';
+  if (s.indexOf('торт') !== -1) return 'Хозы / кухня';
+  if (s.indexOf('кружк') !== -1) return 'Хозы / кухня';
+  if (s.indexOf('стакан') !== -1) return 'Хозы / кухня';
+  if (s.indexOf('салфет') !== -1 || s.indexOf('cалфетк') !== -1) return 'Хозы / кухня';
+  if (s.indexOf('макаронс') !== -1) return 'Хозы / кухня';
+  if (s.indexOf('сироп') !== -1) return 'Хозы / кухня';
+  if (s.indexOf('букет') !== -1) return 'Хозы / кухня';
+  if (s.indexOf('цвет') !== -1) return 'Хозы / кухня';
+  if (s.indexOf('шары') !== -1) return 'Хозы / кухня';
+  if (s.indexOf('магнум') !== -1) return 'Хозы / кухня';
+  if (s.indexOf('бостанмед') !== -1) return 'Хозы / кухня';
+
+  // Ремонты / инвентарь
+  if (s.indexOf('ремонт') !== -1) return 'Ремонты / инвентарь';
+  if (s.indexOf('кресла') !== -1) return 'Ремонты / инвентарь';
+  if (s === 'дверь') return 'Ремонты / инвентарь';
+  if (s.indexOf('плойка') !== -1) return 'Ремонты / инвентарь';
+  if (s.indexOf('журналы') !== -1) return 'Ремонты / инвентарь';
+  if (s.indexOf('холст') !== -1) return 'Ремонты / инвентарь';
+
+  // Закупы / материалы (краска, химия, ретейл-товар, расходники услуг)
+  if (s.indexOf('bouticle') !== -1 || s.indexOf('бутикл') !== -1) return 'Закупы / материалы';
+  if (s.indexOf('кевин') !== -1 || s.indexOf('kevin') !== -1) return 'Закупы / материалы';
+  if (s.indexOf('тиджи') !== -1 || s.indexOf('tigi') !== -1) return 'Закупы / материалы';
+  if (s.indexOf('yellow') !== -1) return 'Закупы / материалы';
+  if (s.indexOf('kydra') !== -1) return 'Закупы / материалы';
+  if (s.indexOf('орбэ') !== -1) return 'Закупы / материалы';
+  if (s.indexOf('селиктив') !== -1) return 'Закупы / материалы';
+  if (s.indexOf('краск') !== -1) return 'Закупы / материалы';
+  if (s.indexOf('продукц') !== -1) return 'Закупы / материалы';
+  if (s.indexOf('украшен') !== -1) return 'Закупы / материалы';
+  if (s.indexOf('футболк') !== -1) return 'Закупы / материалы';
+  if (s.indexOf('ампул') !== -1) return 'Закупы / материалы';
+  if (s.indexOf('маск') !== -1) return 'Закупы / материалы';
+  if (s.indexOf('липид') !== -1) return 'Закупы / материалы';
+  if (s.indexOf('масло') !== -1 || s.indexOf('масла') !== -1) return 'Закупы / материалы';
+  if (s.indexOf('12 в 1') !== -1 || s.indexOf('12в1') !== -1) return 'Закупы / материалы';
+  if (s.indexOf('adri') !== -1 || s.indexOf('адрикок') !== -1) return 'Закупы / материалы';
+  if (s.indexOf('фольг') !== -1) return 'Закупы / материалы';
+  if (s.indexOf('расходник') !== -1 || s.indexOf('рассходник') !== -1) return 'Закупы / материалы';
+  if (s.indexOf('расходнки') !== -1) return 'Закупы / материалы';
+  if (s.indexOf('расход/брови') !== -1 || s.indexOf('расход брови') !== -1) return 'Закупы / материалы';
+  if (s.indexOf('new tone') !== -1) return 'Закупы / материалы';
+
+  return 'Прочее';
+}
+
+function AGRY_parseDay_(dateStr, rows) {
+  const iso = AGRY_normalizeDate_(dateStr);
+  if (!iso) return [];
+  const yy = parseInt(iso.split('-')[0], 10);
+  if (yy !== 2026) return []; // только 2026
+  const m = parseInt(iso.split('-')[1], 10);
+  const dow = AGRY_dowFromIso_(iso);
+  const monthLabel = iso.substring(0, 7) + ' ' + AGRY_MONTHS[m];
+  const dateKey = dateStr.trim();
+
+  const out = [];
+  for (let i = 0; i < rows.length; i++) {
+    const rowIdx = i + 1;
+    if (rowIdx <= 2) continue;
+    const r = [];
+    for (let j = 0; j < 24; j++) {
+      const v = rows[i][j];
+      r.push(v == null ? '' : String(v).trim());
+    }
+    const A = r[0], B = r[1], C = r[2], D = r[3], E = r[4], F = r[5], G = r[6],
+          H = r[7], I = r[8], J = r[9], L = r[11], M = r[12], N = r[13],
+          O = r[14], P = r[15], Q = r[16], R = r[17], S = r[18], T = r[19],
+          U = r[20], V = r[21];
+
+    // skip totals row (где A=0, B=0 и большие суммы по другим колонкам)
+    if (A === '0' && B === '0' && (AGRY_toNum_(C) + AGRY_toNum_(G) + AGRY_toNum_(R) + AGRY_toNum_(T) + AGRY_toNum_(V)) > 1000) continue;
+
+    const master = (B && !AGRY_NON_MASTER_B.has(B)) ? B : '';
+
+    // Структура строки: [Дата, ДеньНед, Месяц, Блок, Категория, Имя, Сумма, Способ, Мастер, Источник]
+    if (master && AGRY_toNum_(C) > 0) {
+      out.push([iso, dow, monthLabel, 'Выручка мастера', '', master, AGRY_toNum_(C), '', master, dateKey + '!C' + rowIdx]);
+    }
+    if (master && AGRY_toNum_(D) > 0) {
+      out.push([iso, dow, monthLabel, 'Материалы мастера', '', master, AGRY_toNum_(D), '', master, dateKey + '!D' + rowIdx]);
+    }
+    if (master && AGRY_toNum_(E) > 0) {
+      out.push([iso, dow, monthLabel, 'ЗП мастера', '', master, AGRY_toNum_(E), '', master, dateKey + '!E' + rowIdx]);
+    }
+    if (F && AGRY_toNum_(G) > 0 && !AGRY_NON_MASTER_B.has(F)) {
+      out.push([iso, dow, monthLabel, 'Прочая выручка', '', F, AGRY_toNum_(G), '', '', dateKey + '!F' + rowIdx]);
+    }
+    if (H && AGRY_toNum_(I) > 0) {
+      out.push([iso, dow, monthLabel, 'Ретейл', '', H, AGRY_toNum_(I), J || '', '', dateKey + '!H' + rowIdx]);
+    }
+    if (L) {
+      const cat = AGRY_categorize_(L);
+      if (AGRY_toNum_(M) > 0) {
+        out.push([iso, dow, monthLabel, 'Расход', cat, L, AGRY_toNum_(M), 'наличные', '', dateKey + '!L' + rowIdx]);
+      }
+      if (AGRY_toNum_(N) > 0) {
+        out.push([iso, dow, monthLabel, 'Расход', cat, L, AGRY_toNum_(N), 'безнал', '', dateKey + '!L' + rowIdx]);
+      }
+    }
+    if (O && AGRY_toNum_(P) > 0 && O !== 'скидки клиентам и кэшбэк') {
+      out.push([iso, dow, monthLabel, 'Скидка', '', O, AGRY_toNum_(P), '', '', dateKey + '!O' + rowIdx]);
+    }
+    if (Q && AGRY_toNum_(R) > 0) {
+      out.push([iso, dow, monthLabel, 'Поступление', '', Q, AGRY_toNum_(R), 'терминал', '', dateKey + '!Q' + rowIdx]);
+    }
+    if (S && AGRY_toNum_(T) > 0) {
+      out.push([iso, dow, monthLabel, 'Поступление', '', S, AGRY_toNum_(T), 'QR Ирина', '', dateKey + '!S' + rowIdx]);
+    }
+    if (U && AGRY_toNum_(V) > 0) {
+      out.push([iso, dow, monthLabel, 'Поступление', '', U, AGRY_toNum_(V), 'наличные', '', dateKey + '!U' + rowIdx]);
+    }
+  }
+  return out;
+}
+
+/**
+ * Главная функция — запускать вручную из Apps Script Editor.
+ * Полностью пересобирает реестр 2026.
+ */
+function AGRY_importAll() {
+  const src = SpreadsheetApp.openById(AGRY_SOURCE_ID);
+  const tgt = SpreadsheetApp.openById(AGRY_TARGET_ID);
+  const sheets = src.getSheets();
+
+  const allRows = [];
+  let parsedDays = 0;
+  let skippedDays = 0;
+
+  for (let i = 0; i < sheets.length; i++) {
+    const s = sheets[i];
+    const name = s.getName();
+    // только листы 2026 года, формат DD.MM.26 (с возможными пробелами и без копий)
+    if (!/^\s*\d{1,2}\.\d{1,2}\.26\s*$/.test(name)) {
+      skippedDays++;
+      continue;
+    }
+    const lastRow = Math.min(s.getLastRow(), 35);
+    if (lastRow < 3) continue;
+    const data = s.getRange(1, 1, lastRow, Math.min(s.getLastColumn(), 24)).getValues();
+    const rows = AGRY_parseDay_(name, data);
+    for (let k = 0; k < rows.length; k++) allRows.push(rows[k]);
+    parsedDays++;
+  }
+
+  // sort by date, then source cell
+  allRows.sort(function(a, b) {
+    if (a[0] < b[0]) return -1;
+    if (a[0] > b[0]) return 1;
+    return a[9] < b[9] ? -1 : a[9] > b[9] ? 1 : 0;
+  });
+
+  const tgtSheet = tgt.getSheetByName(AGRY_TARGET_SHEET);
+  if (!tgtSheet) throw new Error('Лист «' + AGRY_TARGET_SHEET + '» не найден в целевой таблице');
+
+  // Шапка (10 колонок)
+  const header = ['Дата','День недели','Месяц','Блок','Категория','Имя/Описание','Сумма','Способ оплаты','Мастер','Источник'];
+  tgtSheet.getRange(1, 1, 1, AGRY_NUM_COLS).setValues([header]).setFontWeight('bold');
+
+  // Очищаем данные (всё ниже шапки), включая возможные старые 9-колоночные данные
+  const tgtLastRow = tgtSheet.getLastRow();
+  const tgtLastCol = Math.max(tgtSheet.getLastColumn(), AGRY_NUM_COLS);
+  if (tgtLastRow > 1) {
+    tgtSheet.getRange(2, 1, tgtLastRow - 1, tgtLastCol).clearContent();
+  }
+
+  if (allRows.length > 0) {
+    tgtSheet.getRange(2, 1, allRows.length, AGRY_NUM_COLS).setValues(allRows);
+  }
+
+  Logger.log('Готово. Дней обработано: ' + parsedDays + ', пропущено листов: ' + skippedDays + ', строк в реестре: ' + allRows.length);
+  return { parsedDays: parsedDays, skippedDays: skippedDays, rows: allRows.length };
+}
+
+/**
+ * Форматирование листа «Сверка» (ширины колонок, жирный, фон, числовой формат, DV).
+ * Формулы НЕ переписывает — они уже записаны через MCP с правильным разделителем `;`.
+ *
+ * Запускать вручную после AGRY_importAll.
+ */
+function AGRY_formatVerifySheet() {
+  const tgt = SpreadsheetApp.openById(AGRY_TARGET_ID);
+  const reg = tgt.getSheetByName('Реестр 2026');
+  const ver = tgt.getSheetByName('Сверка');
+  if (!reg || !ver) throw new Error('Не найдены листы «Реестр 2026» или «Сверка»');
+
+  // 1. Ширины колонок
+  ver.setColumnWidth(1, 280);   // A — лейблы KPI / категории детализации
+  ver.setColumnWidth(2, 145);   // B — числа KPI / описание расхода
+  ver.setColumnWidth(3, 110);   // C — gap (либо сумма расхода)
+  ver.setColumnWidth(4, 280);   // D — лейблы расхода по категориям
+  ver.setColumnWidth(5, 145);   // E — числа категорий / Касса наличных
+  ver.setColumnWidth(6, 25);    // F — gap
+  ver.setColumnWidth(7, 230);   // G — клиент в таблице поступлений / товар в Ретейле / имя в Скидках
+  ver.setColumnWidth(8, 130);   // H — сумма
+  ver.setColumnWidth(9, 140);   // I — способ оплаты
+  ver.setColumnWidth(11, 230);  // K — мастер (Материалы)
+  ver.setColumnWidth(12, 145);  // L — сумма (Материалы)
+
+  // 2. Заголовки секций — крупные, жирные, синий фон, белый текст
+  const sectionHeaders = [
+    'A1','D1','G1',                                       // шапка дня
+    'A4','D4','A10','A16','A20','D20',                    // KPI блоки
+    'A27','D27','G27','K27','A50','A75','D75','G75'       // таблицы
+  ];
+  sectionHeaders.forEach(function(addr){
+    ver.getRange(addr).setFontWeight('bold');
+  });
+  ['A4','D4','A10','A16','A20','D20','A27','D27','G27','K27','A50','A75','D75','G75'].forEach(function(addr){
+    ver.getRange(addr).setFontSize(11).setBackground('#1c4587').setFontColor('#ffffff');
+  });
+
+  // 3. ИТОГО строки — жирные, светло-синий фон
+  ['A8:B8','A14:B14','D16:E16','A25:B25'].forEach(function(rng){
+    ver.getRange(rng).setFontWeight('bold').setBackground('#cfe2f3');
+  });
+
+  // Фин.итог "ЧИСТАЯ" — выделим зелёным/красным условно (просто жёлтым)
+  ver.getRange('A25:B25').setBackground('#ffe599');
+
+  // 4. Подзаголовки таблиц (Мастер/Сумма и т.д.) — жирный, серый фон
+  ['A28:B28','D28:E28','G28:I28','K28:L28','A51:D51','A76:B76','D76:E76','G76:H76'].forEach(function(rng){
+    ver.getRange(rng).setFontWeight('bold').setBackground('#f3f3f3');
+  });
+
+  // 5. Числовые форматы (разделитель тысяч)
+  ver.getRange('B5:B18').setNumberFormat('# ##0');
+  ver.getRange('E5:E16').setNumberFormat('# ##0');
+  ver.getRange('B21:B25').setNumberFormat('# ##0');
+  ver.getRange('E21:E23').setNumberFormat('# ##0');
+  ver.getRange('B29:B45').setNumberFormat('# ##0');   // суммы в Выручке мастеров
+  ver.getRange('E29:E45').setNumberFormat('# ##0');   // суммы в ЗП по мастерам
+  ver.getRange('H29:H45').setNumberFormat('# ##0');   // суммы в Поступлениях
+  ver.getRange('L29:L45').setNumberFormat('# ##0');   // суммы в Материалах мастера
+  ver.getRange('C52:C72').setNumberFormat('# ##0');   // суммы в Расходе (детализация)
+  ver.getRange('B77:B95').setNumberFormat('# ##0');   // Прочая выручка
+  ver.getRange('E77:E95').setNumberFormat('# ##0');   // Ретейл
+  ver.getRange('H77:H95').setNumberFormat('# ##0');   // Скидки
+
+  // Wrap text для длинных описаний расхода
+  ver.getRange('B52:B72').setWrap(true);
+
+  // 6. Закрепить шапку (первые 2 строки)
+  ver.setFrozenRows(2);
+
+  // 7. Уникальные даты для выпадающего списка → колонка N
+  const lastRow = reg.getLastRow();
+  if (lastRow >= 2) {
+    const dates = reg.getRange(2, 1, lastRow - 1, 1).getValues()
+      .map(function(r){return r[0];})
+      .filter(function(v){return v;});
+    const uniq = Array.from(new Set(dates)).sort().reverse();
+
+    ver.getRange(1, 14, 2000, 1).clearContent();
+    ver.getRange(1, 14, uniq.length, 1).setValues(uniq.map(function(d){return [d];}));
+
+    const rule = SpreadsheetApp.newDataValidation()
+      .requireValueInRange(ver.getRange(1, 14, uniq.length, 1), true)
+      .setAllowInvalid(false)
+      .setHelpText('Выбери дату из выпадающего списка')
+      .build();
+    ver.getRange('B1').setDataValidation(rule);
+  }
+  // Скрыть служебную колонку N
+  ver.hideColumns(14);
+
+  Logger.log('Форматирование «Сверки» применено: ширины, заголовки блоков, ИТОГО, числовые форматы.');
+  return { ok: true };
+}
+
+/**
+ * @deprecated — старая функция оставлена для обратной совместимости.
+ * Используй AGRY_formatVerifySheet (форматирование) — формулы пишутся через MCP.
+ */
+function AGRY_setupVerifySheet() {
+  const tgt = SpreadsheetApp.openById(AGRY_TARGET_ID);
+  const reg = tgt.getSheetByName('Реестр 2026');
+  const ver = tgt.getSheetByName('Сверка');
+  if (!reg || !ver) throw new Error('Не найдены листы «Реестр 2026» или «Сверка»');
+
+  const REG = "'Реестр 2026'";
+
+  function sumifs(block, channel, category) {
+    let f = '=SUMIFS(' + REG + '!G:G,' + REG + '!A:A,$B$1,' + REG + '!D:D,"' + block + '"';
+    if (channel) f += ',' + REG + '!H:H,"' + channel + '"';
+    if (category) f += ',' + REG + '!E:E,"' + category + '"';
+    f += ')';
+    return f;
+  }
+  function queryFor(block, cols, extra) {
+    let where = "where A='\"&$B$1&\"' and D='" + block + "'";
+    if (extra) where += ' ' + extra;
+    return '=IFERROR(QUERY(' + REG + '!A:J,"select ' + cols + ' ' + where + ' order by G desc",0),"нет данных")';
+  }
+
+  // Полностью очищаем лист (под новый дизайн)
+  ver.clear();
+
+  // Шапка дня
+  ver.getRange('A1').setValue('Дата:').setFontWeight('bold');
+  ver.getRange('D1').setValue('День недели:').setFontWeight('bold');
+  ver.getRange('E1').setFormula('=IFERROR(VLOOKUP($B$1,' + REG + '!A:B,2,FALSE),"")');
+  ver.getRange('G1').setValue('Ссылка на исходник:').setFontWeight('bold');
+  ver.getRange('H1').setFormula('=HYPERLINK("https://docs.google.com/spreadsheets/d/' + AGRY_SOURCE_ID + '/edit","Открыть исходную таблицу")');
+  ver.getRange('B2').setValue('↑ выбери дату из списка');
+
+  // KPI блок
+  ver.getRange('A4').setValue('KPI дня').setFontWeight('bold').setFontSize(12);
+
+  ver.getRange('A5').setValue('Поступления всего').setFontWeight('bold');     ver.getRange('B5').setFormula(sumifs('Поступление', null));
+  ver.getRange('A6').setValue('  терминал');                                    ver.getRange('B6').setFormula(sumifs('Поступление', 'терминал'));
+  ver.getRange('A7').setValue('  QR Ирина');                                    ver.getRange('B7').setFormula(sumifs('Поступление', 'QR Ирина'));
+  ver.getRange('A8').setValue('  наличные');                                    ver.getRange('B8').setFormula(sumifs('Поступление', 'наличные'));
+
+  ver.getRange('A10').setValue('Выручка мастера (по прайсу)').setFontWeight('bold'); ver.getRange('B10').setFormula(sumifs('Выручка мастера', null));
+  ver.getRange('A11').setValue('Прочая выручка').setFontWeight('bold');         ver.getRange('B11').setFormula(sumifs('Прочая выручка', null));
+  ver.getRange('A12').setValue('Ретейл').setFontWeight('bold');                 ver.getRange('B12').setFormula(sumifs('Ретейл', null));
+  ver.getRange('A13').setValue('  ИТОГО доход (C+G+I)').setFontWeight('bold');
+  ver.getRange('B13').setFormula('=B10+B11+B12');
+
+  ver.getRange('A14').setValue('Скидки / кэшбэк').setFontWeight('bold');        ver.getRange('B14').setFormula(sumifs('Скидка', null));
+  ver.getRange('A15').setValue('Расход всего').setFontWeight('bold');           ver.getRange('B15').setFormula(sumifs('Расход', null));
+  ver.getRange('A16').setValue('Материалы мастера (аналитика)');                ver.getRange('B16').setFormula(sumifs('Материалы мастера', null));
+
+  // Контрольная: Итог по доходам − Скидки = Поступления (R+T+V)
+  ver.getRange('D5').setValue('Контроль: Итог − Скидки = Поступления').setFontWeight('bold');
+  ver.getRange('D6').setValue('  Итог − Скидки');
+  ver.getRange('E6').setFormula('=B13-B14');
+  ver.getRange('D7').setValue('  Сумма поступлений');
+  ver.getRange('E7').setFormula('=B5');
+  ver.getRange('D8').setValue('  Расхождение');
+  ver.getRange('E8').setFormula('=E6-E7');
+
+  // Расходы по категориям (10 категорий)
+  ver.getRange('D10').setValue('Расход по категориям').setFontWeight('bold').setFontSize(11);
+  const cats = [
+    'ЗП сотрудников','Закупы / материалы','Реклама','Коммуналка','Связь',
+    'Охрана','Аренда / парковка','Хозы / кухня','Ремонты / инвентарь',
+    'Возвраты клиентам','Прочее'
+  ];
+  for (let i = 0; i < cats.length; i++) {
+    ver.getRange(11 + i, 4).setValue('  ' + cats[i]);
+    ver.getRange(11 + i, 5).setFormula(sumifs('Расход', null, cats[i]));
+  }
+
+  // Таблицы
+
+  // Выручка по мастерам
+  ver.getRange('A19').setValue('Выручка по мастерам').setFontWeight('bold').setFontSize(11);
+  ver.getRange('A20:B20').setValues([['Мастер','Сумма']]).setFontWeight('bold').setBackground('#f3f3f3');
+  ver.getRange('A21').setFormula(queryFor('Выручка мастера', 'F,G'));
+
+  // Материалы мастера
+  ver.getRange('D19').setValue('Материалы мастера').setFontWeight('bold').setFontSize(11);
+  ver.getRange('D20:E20').setValues([['Мастер','Сумма']]).setFontWeight('bold').setBackground('#f3f3f3');
+  ver.getRange('D21').setFormula(queryFor('Материалы мастера', 'F,G'));
+
+  // Поступления (полный список)
+  ver.getRange('F19').setValue('Поступления (полный список)').setFontWeight('bold').setFontSize(11);
+  ver.getRange('F20:H20').setValues([['Клиент','Сумма','Способ оплаты']]).setFontWeight('bold').setBackground('#f3f3f3');
+  ver.getRange('F21').setFormula(queryFor('Поступление', 'F,G,H'));
+
+  // Расход (с категорией)
+  ver.getRange('A50').setValue('Расход (детализация)').setFontWeight('bold').setFontSize(11);
+  ver.getRange('A51:D51').setValues([['Категория','Описание','Сумма','Способ оплаты']]).setFontWeight('bold').setBackground('#f3f3f3');
+  ver.getRange('A52').setFormula(queryFor('Расход', 'E,F,G,H'));
+
+  // Прочая выручка
+  ver.getRange('F50').setValue('Прочая выручка').setFontWeight('bold').setFontSize(11);
+  ver.getRange('F51:G51').setValues([['Клиент/услуга','Сумма']]).setFontWeight('bold').setBackground('#f3f3f3');
+  ver.getRange('F52').setFormula(queryFor('Прочая выручка', 'F,G'));
+
+  // Ретейл
+  ver.getRange('I50').setValue('Ретейл').setFontWeight('bold').setFontSize(11);
+  ver.getRange('I51:J51').setValues([['Товар','Сумма']]).setFontWeight('bold').setBackground('#f3f3f3');
+  ver.getRange('I52').setFormula(queryFor('Ретейл', 'F,G'));
+
+  // Скидки
+  ver.getRange('K50').setValue('Скидки / кэшбэк').setFontWeight('bold').setFontSize(11);
+  ver.getRange('K51:L51').setValues([['Имя','Сумма']]).setFontWeight('bold').setBackground('#f3f3f3');
+  ver.getRange('K52').setFormula(queryFor('Скидка', 'F,G'));
+
+  // 1. Уникальные даты для выпадающего списка
+  const lastRow = reg.getLastRow();
+  if (lastRow >= 2) {
+    const dates = reg.getRange(2, 1, lastRow - 1, 1).getValues()
+      .map(function(r){return r[0];})
+      .filter(function(v){return v;});
+    const uniq = Array.from(new Set(dates)).sort().reverse();
+
+    // Колонка N — служебная, скрытая
+    ver.getRange(1, 14, 2000, 1).clearContent();
+    ver.getRange(1, 14, uniq.length, 1).setValues(uniq.map(function(d){return [d];}));
+
+    const rule = SpreadsheetApp.newDataValidation()
+      .requireValueInRange(ver.getRange(1, 14, uniq.length, 1), true)
+      .setAllowInvalid(false)
+      .setHelpText('Выбери дату из выпадающего списка')
+      .build();
+    ver.getRange('B1').setDataValidation(rule);
+
+    if (!ver.getRange('B1').getValue()) {
+      ver.getRange('B1').setValue(uniq[0]);
+    }
+  }
+
+  // Числовые форматы
+  ver.getRange('B5:B16').setNumberFormat('# ##0');
+  ver.getRange('E6:E8').setNumberFormat('# ##0');
+  ver.getRange('E11:E21').setNumberFormat('# ##0');
+
+  // Скрыть служебную колонку N
+  ver.hideColumns(14);
+
+  // Ширина колонок
+  ver.setColumnWidth(1, 230);
+  ver.setColumnWidth(2, 130);
+  ver.setColumnWidth(3, 20);
+  ver.setColumnWidth(4, 220);
+  ver.setColumnWidth(5, 130);
+  ver.setColumnWidth(6, 160);
+  ver.setColumnWidth(7, 110);
+  ver.setColumnWidth(8, 120);
+  ver.setColumnWidth(9, 20);
+  ver.setColumnWidth(10, 160);
+  ver.setColumnWidth(11, 130);
+  ver.setColumnWidth(12, 130);
+
+  Logger.log('Готово: лист «Сверка» переинициализирован под новую структуру (10 колонок).');
+  return { ok: true };
+}
