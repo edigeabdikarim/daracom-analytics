@@ -9,3 +9,4 @@ Promt.md
 *.local.*
 secrets.*
 .worktrees/
+.superpowers/
