@@ -343,22 +343,22 @@ function AGRY_formatVerifySheet() {
   });
 
   // 9. Числовые форматы (разделитель тысяч)
-  ver.getRange('B5:B18').setNumberFormat('# ##0');     // KPI левая
-  ver.getRange('E5:E16').setNumberFormat('# ##0');     // Расход по категориям
-  ver.getRange('B21:B25').setNumberFormat('# ##0');    // Фин.итог
-  ver.getRange('E21:E23').setNumberFormat('# ##0');    // Касса наличных
+  ver.getRange('B5:B18').setNumberFormat('#,##0');     // KPI левая
+  ver.getRange('E5:E16').setNumberFormat('#,##0');     // Расход по категориям
+  ver.getRange('B21:B25').setNumberFormat('#,##0');    // Фин.итог
+  ver.getRange('E21:E23').setNumberFormat('#,##0');    // Касса наличных
 
   // Доходы и выручка
-  ver.getRange('B31:B45').setNumberFormat('# ##0');    // Выручка по мастерам
-  ver.getRange('E31:E45').setNumberFormat('# ##0');    // Прочая выручка
-  ver.getRange('H31:H45').setNumberFormat('# ##0');    // Ретейл
-  ver.getRange('B49:B95').setNumberFormat('# ##0');    // Скидки
-  ver.getRange('H49:H95').setNumberFormat('# ##0');    // Поступления (sum)
+  ver.getRange('B31:B45').setNumberFormat('#,##0');    // Выручка по мастерам
+  ver.getRange('E31:E45').setNumberFormat('#,##0');    // Прочая выручка
+  ver.getRange('H31:H45').setNumberFormat('#,##0');    // Ретейл
+  ver.getRange('B49:B95').setNumberFormat('#,##0');    // Скидки
+  ver.getRange('H49:H95').setNumberFormat('#,##0');    // Поступления (sum)
 
   // Расходы и ЗП
-  ver.getRange('B104:B118').setNumberFormat('# ##0');  // ЗП по мастерам
-  ver.getRange('E104:E118').setNumberFormat('# ##0');  // Материалы мастера
-  ver.getRange('C124:C300').setNumberFormat('# ##0');  // Расход (детализация) — sum
+  ver.getRange('B104:B118').setNumberFormat('#,##0');  // ЗП по мастерам
+  ver.getRange('E104:E118').setNumberFormat('#,##0');  // Материалы мастера
+  ver.getRange('C124:C300').setNumberFormat('#,##0');  // Расход (детализация) — sum
 
   // Wrap text для длинных описаний расхода
   ver.getRange('B124:B300').setWrap(true);
@@ -528,9 +528,9 @@ function AGRY_setupVerifySheet() {
   }
 
   // Числовые форматы
-  ver.getRange('B5:B16').setNumberFormat('# ##0');
-  ver.getRange('E6:E8').setNumberFormat('# ##0');
-  ver.getRange('E11:E21').setNumberFormat('# ##0');
+  ver.getRange('B5:B16').setNumberFormat('#,##0');
+  ver.getRange('E6:E8').setNumberFormat('#,##0');
+  ver.getRange('E11:E21').setNumberFormat('#,##0');
 
   // Скрыть служебную колонку N
   ver.hideColumns(14);
@@ -551,4 +551,375 @@ function AGRY_setupVerifySheet() {
 
   Logger.log('Готово: лист «Сверка» переинициализирован под новую структуру (10 колонок).');
   return { ok: true };
+}
+
+// ============================================================================
+// ДАШБОРД (лист «Дашборд»)
+// ============================================================================
+
+/**
+ * Строит списки недель и полных месяцев из дат «Реестра 2026».
+ * Используется для DV-выпадающих списков на листе «Дашборд».
+ *
+ * Возвращает:
+ *   {
+ *     weeks:   [['W01-2026 (04-10 янв)', '2026-01-04', '2026-01-10'], ...],
+ *     months:  [['Январь 2026', '2026-01-01', '2026-01-31'], ...],   // только полные
+ *   }
+ *
+ * Полнота месяца определяется так: последний день месяца < сегодня.
+ */
+function AGRY_buildPeriodLists_() {
+  const tgt = SpreadsheetApp.openById(AGRY_TARGET_ID);
+  const reg = tgt.getSheetByName(AGRY_TARGET_SHEET);
+  if (!reg) throw new Error('Лист «' + AGRY_TARGET_SHEET + '» не найден');
+
+  const lastRow = reg.getLastRow();
+  if (lastRow < 2) return { weeks: [], months: [] };
+
+  const dates = reg.getRange(2, 1, lastRow - 1, 1).getValues()
+    .map(function(r){ return r[0]; })
+    .filter(function(v){ return v instanceof Date; });
+
+  if (!dates.length) return { weeks: [], months: [] };
+
+  const minD = new Date(Math.min.apply(null, dates));
+  const maxD = new Date(Math.max.apply(null, dates));
+  const today = new Date();
+
+  // ====== НЕДЕЛИ (понедельник → воскресенье) ======
+  const weeks = [];
+  const cur = AGRY_mondayOf_(minD);
+  while (cur <= maxD) {
+    const monday = new Date(cur);
+    const sunday = new Date(cur); sunday.setDate(sunday.getDate() + 6);
+    const weekNum = AGRY_isoWeek_(monday);
+    // ISO год недели = год её четверга (4-ый день недели)
+    const thursday = new Date(cur); thursday.setDate(thursday.getDate() + 3);
+    const isoYear = thursday.getFullYear();
+    // Если неделя пересекает границу месяца — показать оба месяца
+    const monStart = monday.getMonth();
+    const monEnd = sunday.getMonth();
+    const range = (monStart === monEnd)
+      ? (monday.getDate() + '-' + sunday.getDate() + ' ' + AGRY_MONTHS[monStart + 1])
+      : (monday.getDate() + ' ' + AGRY_MONTHS[monStart + 1] + ' - ' + sunday.getDate() + ' ' + AGRY_MONTHS[monEnd + 1]);
+    const label = 'W' + String(weekNum).padStart(2, '0') + '-' + isoYear + ' (' + range + ')';
+    weeks.push([label, AGRY_isoDate_(monday), AGRY_isoDate_(sunday)]);
+    cur.setDate(cur.getDate() + 7);
+  }
+
+  // ====== МЕСЯЦЫ (только полные — где последний день < сегодня) ======
+  const monthsFull = ['', 'Январь','Февраль','Март','Апрель','Май','Июнь',
+                          'Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
+  const months = [];
+  const monthCur = new Date(minD.getFullYear(), minD.getMonth(), 1);
+  while (monthCur <= maxD) {
+    const first = new Date(monthCur.getFullYear(), monthCur.getMonth(), 1);
+    const last = new Date(monthCur.getFullYear(), monthCur.getMonth() + 1, 0);
+    if (last < today) {
+      const label = monthsFull[monthCur.getMonth() + 1] + ' ' + monthCur.getFullYear();
+      months.push([label, AGRY_isoDate_(first), AGRY_isoDate_(last)]);
+    }
+    monthCur.setMonth(monthCur.getMonth() + 1);
+  }
+
+  return { weeks: weeks, months: months };
+}
+
+function AGRY_mondayOf_(d) {
+  const out = new Date(d);
+  const day = out.getDay(); // 0=вс, 1=пн ...
+  const diff = (day === 0 ? -6 : 1 - day);
+  out.setDate(out.getDate() + diff);
+  out.setHours(0, 0, 0, 0);
+  return out;
+}
+
+function AGRY_isoWeek_(d) {
+  const dt = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+  const dayNum = dt.getUTCDay() || 7;
+  dt.setUTCDate(dt.getUTCDate() + 4 - dayNum);
+  const yearStart = new Date(Date.UTC(dt.getUTCFullYear(), 0, 1));
+  return Math.ceil((((dt - yearStart) / 86400000) + 1) / 7);
+}
+
+function AGRY_isoDate_(d) {
+  return d.getFullYear() + '-'
+    + String(d.getMonth() + 1).padStart(2, '0') + '-'
+    + String(d.getDate()).padStart(2, '0');
+}
+
+/**
+ * Создаёт/перезаписывает лист «Дашборд» — каркас с подписями и блоками.
+ * Формулы и форматирование — следующие шаги (через MCP / AGRY_formatDashboard).
+ *
+ * Идемпотентна.
+ */
+function AGRY_setupDashboard() {
+  const tgt = SpreadsheetApp.openById(AGRY_TARGET_ID);
+  let dash = tgt.getSheetByName('Дашборд');
+  if (!dash) {
+    dash = tgt.insertSheet('Дашборд');
+  } else {
+    dash.clear();
+    dash.clearConditionalFormatRules();
+    const protections = dash.getProtections(SpreadsheetApp.ProtectionType.RANGE);
+    protections.forEach(function(p){ p.remove(); });
+    const sheetProt = dash.getProtections(SpreadsheetApp.ProtectionType.SHEET);
+    sheetProt.forEach(function(p){ p.remove(); });
+  }
+
+  // ============ ШАПКА (rows 1-3) ============
+  dash.getRange('A1:H1').merge();
+  dash.getRange('A1').setValue('📊 Дашборд · Агенство Рыжих Ирина');
+
+  dash.getRange('A3').setValue('Период:');
+  // B3 — селектор недели (DV ставит Format-функция)
+  dash.getRange('D3').setValue('или');
+  dash.getRange('D3').setHorizontalAlignment('center');
+  // E3 — селектор месяца
+  dash.getRange('G3').setValue('Активный режим:');
+  // H3 — toggle (DV из 2 значений)
+
+  // ============ СЛУЖЕБНЫЕ J1:J6 (скрытая колонка J) — подписи ============
+  dash.getRange('J1').setValue('режим');
+  dash.getRange('J2').setValue('начало');
+  dash.getRange('J3').setValue('конец');
+  dash.getRange('J4').setValue('пред. начало');
+  dash.getRange('J5').setValue('пред. конец');
+  dash.getRange('J6').setValue('метка');
+
+  // ============ БЛОК 1: ДОХОД (rows 5-12) ============
+  dash.getRange('A5:H5').merge();
+  dash.getRange('A5').setValue('▓▓▓ ДОХОД ▓▓▓');
+
+  dash.getRange('A7').setValue('Итого доход');
+  dash.getRange('A8:B9').merge();   // место под крупное число
+  dash.getRange('A10').setValue('▲ к пред. периоду');
+
+  dash.getRange('D7:H7').merge();
+  dash.getRange('D7').setValue('По источникам');
+
+  // Шапка таблицы
+  dash.getRange('D8').setValue('Источник');
+  dash.getRange('E8:F8').merge(); dash.getRange('E8').setValue('Доля');
+  dash.getRange('G8').setValue('Сумма');
+  dash.getRange('H8').setValue('%');
+
+  // 3 строки данных + Итого
+  dash.getRange('D9').setValue('Выручка мастера');
+  dash.getRange('D10').setValue('Прочая выручка');
+  dash.getRange('D11').setValue('Ретейл');
+  dash.getRange('D12').setValue('ИТОГО');
+
+  // ============ БЛОК 2: РАСХОД (rows 14-30) ============
+  dash.getRange('A14:H14').merge();
+  dash.getRange('A14').setValue('▓▓▓ РАСХОД ▓▓▓');
+
+  dash.getRange('A16').setValue('Итого расход');
+  dash.getRange('A17:B18').merge();
+  dash.getRange('A19').setValue('▲ к пред. периоду');
+
+  dash.getRange('D16:H16').merge();
+  dash.getRange('D16').setValue('По 11 категориям (по убыванию)');
+
+  // ============ БЛОК 3: ЗП МАСТЕРОВ (rows 32-44) ============
+  dash.getRange('A32:H32').merge();
+  dash.getRange('A32').setValue('▓▓▓ ЗП МАСТЕРОВ ▓▓▓');
+
+  dash.getRange('A34').setValue('Итого ЗП мастеров');
+  dash.getRange('A35:B36').merge();
+  dash.getRange('A37').setValue('% от Выручки мастеров');
+
+  dash.getRange('D34:H34').merge();
+  dash.getRange('D34').setValue('По мастерам (по убыванию)');
+
+  Logger.log('Каркас «Дашборд» создан. Запусти AGRY_formatDashboard для стиля и DV.');
+  return { ok: true };
+}
+
+/**
+ * Применяет форматирование к листу «Дашборд» + ставит DV для селекторов.
+ * Запускать ПОСЛЕ AGRY_setupDashboard.
+ *
+ * Идемпотентна.
+ */
+function AGRY_formatDashboard() {
+  const tgt = SpreadsheetApp.openById(AGRY_TARGET_ID);
+  const dash = tgt.getSheetByName('Дашборд');
+  if (!dash) throw new Error('Лист «Дашборд» не найден — сначала запусти AGRY_setupDashboard');
+
+  // 1. Ширины колонок
+  dash.setColumnWidth(1, 140);   // A — лейблы
+  dash.setColumnWidth(2, 160);   // B — числа KPI
+  dash.setColumnWidth(3, 20);    // C — gap
+  dash.setColumnWidth(4, 180);   // D — название источника / категории / мастера
+  dash.setColumnWidth(5, 80);    // E — бар (часть 1)
+  dash.setColumnWidth(6, 60);    // F — бар (часть 2)
+  dash.setColumnWidth(7, 110);   // G — сумма
+  dash.setColumnWidth(8, 70);    // H — %
+
+  // 2. Заголовок листа
+  dash.getRange('A1').setFontWeight('bold').setFontSize(16)
+    .setBackground('#1c4587').setFontColor('#ffffff')
+    .setHorizontalAlignment('center').setVerticalAlignment('middle');
+  dash.setRowHeight(1, 40);
+
+  // 3. Шапка с селекторами (row 3)
+  dash.setRowHeight(3, 32);
+  dash.getRange('A3').setFontWeight('bold');
+  dash.getRange('G3').setFontWeight('bold');
+
+  // 4. Полосы блоков
+  dash.getRange('A5').setFontWeight('bold').setFontSize(11)
+    .setBackground('#e8f5e9').setFontColor('#1b5e20')
+    .setHorizontalAlignment('center');
+  dash.getRange('A14').setFontWeight('bold').setFontSize(11)
+    .setBackground('#fce8e6').setFontColor('#b71c1c')
+    .setHorizontalAlignment('center');
+  dash.getRange('A32').setFontWeight('bold').setFontSize(11)
+    .setBackground('#e3f2fd').setFontColor('#0d47a1')
+    .setHorizontalAlignment('center');
+
+  // 5. KPI-чипы — Доход
+  dash.getRange('A7').setFontSize(11).setFontColor('#ffffff').setBackground('#1b5e20')
+    .setHorizontalAlignment('center').setFontWeight('bold');
+  dash.getRange('A8:B9').setFontSize(28).setFontWeight('bold')
+    .setFontColor('#ffffff').setBackground('#1b5e20')
+    .setHorizontalAlignment('center').setVerticalAlignment('middle')
+    .setNumberFormat('#,##0');
+  dash.getRange('A10').setFontSize(11).setFontColor('#ffffff').setBackground('#1b5e20')
+    .setHorizontalAlignment('center');
+
+  // 6. KPI-чипы — Расход
+  dash.getRange('A16').setFontSize(11).setFontColor('#ffffff').setBackground('#b71c1c')
+    .setHorizontalAlignment('center').setFontWeight('bold');
+  dash.getRange('A17:B18').setFontSize(28).setFontWeight('bold')
+    .setFontColor('#ffffff').setBackground('#b71c1c')
+    .setHorizontalAlignment('center').setVerticalAlignment('middle')
+    .setNumberFormat('#,##0');
+  dash.getRange('A19').setFontSize(11).setFontColor('#ffffff').setBackground('#b71c1c')
+    .setHorizontalAlignment('center');
+
+  // 7. KPI-чипы — ЗП мастеров
+  dash.getRange('A34').setFontSize(11).setFontColor('#ffffff').setBackground('#0d47a1')
+    .setHorizontalAlignment('center').setFontWeight('bold');
+  dash.getRange('A35:B36').setFontSize(28).setFontWeight('bold')
+    .setFontColor('#ffffff').setBackground('#0d47a1')
+    .setHorizontalAlignment('center').setVerticalAlignment('middle')
+    .setNumberFormat('#,##0');
+  dash.getRange('A37').setFontSize(11).setFontColor('#ffffff').setBackground('#0d47a1')
+    .setHorizontalAlignment('center');
+
+  // 8. Заголовки блоков справа
+  ['D7:H7', 'D16:H16', 'D34:H34'].forEach(function(rng){
+    dash.getRange(rng).setFontWeight('bold').setFontSize(11)
+      .setBackground('#1c4587').setFontColor('#ffffff')
+      .setHorizontalAlignment('center');
+  });
+
+  // 9. Шапка таблицы Доход (D8:H8)
+  dash.getRange('D8:H8').setFontWeight('bold').setBackground('#f3f3f3');
+
+  // 10. Числовые форматы — Доход
+  dash.getRange('G9:G12').setNumberFormat('#,##0');
+  dash.getRange('H9:H12').setNumberFormat('0%');
+
+  // 10b. Числовые форматы — Расход (E18:E28 — суммы из QUERY)
+  dash.getRange('E18:E28').setNumberFormat('#,##0');
+
+  // 10c. Числовые форматы — ЗП мастеров (E36:E50, до 15 мастеров)
+  dash.getRange('E36:E50').setNumberFormat('#,##0');
+
+  // 11. ИТОГО строка Дохода
+  dash.getRange('D12:H12').setBackground('#e8f5e9').setFontWeight('bold');
+
+  // 11b. Шапки таблиц Расхода и ЗП мастеров (D17:E17 и D35:E35) —
+  // их пишет QUERY, делаем серую плашку
+  dash.getRange('D17:E17').setFontWeight('bold').setBackground('#f3f3f3');
+  dash.getRange('D35:E35').setFontWeight('bold').setBackground('#f3f3f3');
+
+  // 12. Frozen
+  dash.setFrozenRows(3);
+
+  // ============ DV для селекторов и справочники в скрытых M-R ============
+  // M (13) = метка недели,  O (15) = start ISO недели,  P (16) = end ISO
+  // N (14) = метка месяца,  Q (17) = start ISO месяца, R (18) = end ISO
+  const lists = AGRY_buildPeriodLists_();
+
+  dash.getRange(1, 13, 200, 6).clearContent();
+
+  if (lists.weeks.length) {
+    dash.getRange(1, 13, lists.weeks.length, 1)
+      .setValues(lists.weeks.map(function(w){return [w[0]];}));
+    dash.getRange(1, 15, lists.weeks.length, 1)
+      .setValues(lists.weeks.map(function(w){return [w[1]];}));
+    dash.getRange(1, 16, lists.weeks.length, 1)
+      .setValues(lists.weeks.map(function(w){return [w[2]];}));
+
+    const ruleW = SpreadsheetApp.newDataValidation()
+      .requireValueInRange(dash.getRange(1, 13, lists.weeks.length, 1), true)
+      .setAllowInvalid(false).setHelpText('Выбери неделю')
+      .build();
+    dash.getRange('B3').setDataValidation(ruleW);
+    if (!dash.getRange('B3').getValue()) {
+      dash.getRange('B3').setValue(lists.weeks[lists.weeks.length - 1][0]);
+    }
+  }
+
+  if (lists.months.length) {
+    dash.getRange(1, 14, lists.months.length, 1)
+      .setValues(lists.months.map(function(m){return [m[0]];}));
+    dash.getRange(1, 17, lists.months.length, 1)
+      .setValues(lists.months.map(function(m){return [m[1]];}));
+    dash.getRange(1, 18, lists.months.length, 1)
+      .setValues(lists.months.map(function(m){return [m[2]];}));
+
+    const ruleM = SpreadsheetApp.newDataValidation()
+      .requireValueInRange(dash.getRange(1, 14, lists.months.length, 1), true)
+      .setAllowInvalid(false).setHelpText('Выбери полный месяц')
+      .build();
+    dash.getRange('E3').setDataValidation(ruleM);
+    if (!dash.getRange('E3').getValue()) {
+      dash.getRange('E3').setValue(lists.months[lists.months.length - 1][0]);
+    }
+  }
+
+  // Toggle режима
+  const ruleMode = SpreadsheetApp.newDataValidation()
+    .requireValueInList(['Неделя', 'Месяц'], true)
+    .setAllowInvalid(false).setHelpText('Что показывать')
+    .build();
+  dash.getRange('H3').setDataValidation(ruleMode);
+  if (!dash.getRange('H3').getValue()) {
+    dash.getRange('H3').setValue('Неделя');
+  }
+
+  // Скрыть служебную колонку J и справочники M-R
+  dash.hideColumns(10);
+  dash.hideColumns(13, 6);
+
+  // 13. Мягкая защита: предупреждение при попытке править защищённую зону
+  const allProt = dash.protect().setDescription('Дашборд — read only');
+  allProt.setUnprotectedRanges([
+    dash.getRange('B3'), dash.getRange('E3'), dash.getRange('H3')
+  ]);
+  allProt.setWarningOnly(true);
+
+  Logger.log('Форматирование «Дашборд» применено: ширины, цвета, DV для B3/E3/H3, защита.');
+  return { ok: true };
+}
+
+/**
+ * Тестовая обёртка — посмотри логи в Apps Script Editor (View → Logs).
+ * Должно быть ~17-18 недель и 4 полных месяца (Янв-Апр 2026).
+ */
+function AGRY_test_periodLists() {
+  const r = AGRY_buildPeriodLists_();
+  Logger.log('Недель: ' + r.weeks.length + ', месяцев: ' + r.months.length);
+  if (r.weeks.length) {
+    Logger.log('Первая неделя: ' + JSON.stringify(r.weeks[0]));
+    Logger.log('Последняя неделя: ' + JSON.stringify(r.weeks[r.weeks.length - 1]));
+  }
+  Logger.log('Месяцы: ' + JSON.stringify(r.months));
 }
