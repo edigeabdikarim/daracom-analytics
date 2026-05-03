@@ -296,62 +296,74 @@ function AGRY_formatVerifySheet() {
   if (!reg || !ver) throw new Error('Не найдены листы «Реестр 2026» или «Сверка»');
 
   // 1. Ширины колонок
-  ver.setColumnWidth(1, 280);   // A — лейблы KPI / категории детализации
-  ver.setColumnWidth(2, 145);   // B — числа KPI / описание расхода
-  ver.setColumnWidth(3, 110);   // C — gap (либо сумма расхода)
-  ver.setColumnWidth(4, 280);   // D — лейблы расхода по категориям
-  ver.setColumnWidth(5, 145);   // E — числа категорий / Касса наличных
+  ver.setColumnWidth(1, 280);   // A — лейблы / Мастер / Категория расхода
+  ver.setColumnWidth(2, 145);   // B — числа / Описание расхода
+  ver.setColumnWidth(3, 110);   // C — gap / Сумма расхода
+  ver.setColumnWidth(4, 280);   // D — лейблы Расход по категориям / Прочая / ЗП мастер / Материалы мастер
+  ver.setColumnWidth(5, 145);   // E — числа
   ver.setColumnWidth(6, 25);    // F — gap
-  ver.setColumnWidth(7, 230);   // G — клиент в таблице поступлений / товар в Ретейле / имя в Скидках
-  ver.setColumnWidth(8, 130);   // H — сумма
-  ver.setColumnWidth(9, 140);   // I — способ оплаты
-  ver.setColumnWidth(11, 230);  // K — мастер (Материалы)
-  ver.setColumnWidth(12, 145);  // L — сумма (Материалы)
+  ver.setColumnWidth(7, 230);   // G — Ретейл товар / Поступления клиент
+  ver.setColumnWidth(8, 130);   // H — Сумма
+  ver.setColumnWidth(9, 140);   // I — Способ оплаты
 
-  // 2. Заголовки секций — крупные, жирные, синий фон, белый текст
-  const sectionHeaders = [
-    'A1','D1','G1',                                       // шапка дня
-    'A4','D4','A10','A16','A20','D20',                    // KPI блоки
-    'A27','D27','G27','K27','A50','A75','D75','G75'       // таблицы
-  ];
-  sectionHeaders.forEach(function(addr){
+  // 2. Шапка дня — жирный
+  ['A1','D1','G1'].forEach(function(addr){
     ver.getRange(addr).setFontWeight('bold');
   });
-  ['A4','D4','A10','A16','A20','D20','A27','D27','G27','K27','A50','A75','D75','G75'].forEach(function(addr){
-    ver.getRange(addr).setFontSize(11).setBackground('#1c4587').setFontColor('#ffffff');
+
+  // 3. Заголовки KPI-блоков (тёмно-синий фон, белый текст 11pt)
+  ['A4','D4','A10','A16','A20','D20'].forEach(function(addr){
+    ver.getRange(addr).setFontWeight('bold').setFontSize(11)
+      .setBackground('#1c4587').setFontColor('#ffffff');
   });
 
-  // 3. ИТОГО строки — жирные, светло-синий фон
+  // 4. Полосы-разделители смысловых секций (тёмно-синий, белый, 14pt, на всю ширину A-K)
+  ['A27:K27', 'A100:K100'].forEach(function(rng){
+    ver.getRange(rng).setFontWeight('bold').setFontSize(14)
+      .setBackground('#1c4587').setFontColor('#ffffff');
+  });
+
+  // 5. Заголовки таблиц внутри секций (тёмно-синий, белый, 11pt)
+  ['A29','D29','G29','A47','G47','A102','D102','A122'].forEach(function(addr){
+    ver.getRange(addr).setFontWeight('bold').setFontSize(11)
+      .setBackground('#1c4587').setFontColor('#ffffff');
+  });
+
+  // 6. ИТОГО строки в KPI и фин.итоге — жирные, светло-синий фон
   ['A8:B8','A14:B14','D16:E16','A25:B25'].forEach(function(rng){
     ver.getRange(rng).setFontWeight('bold').setBackground('#cfe2f3');
   });
 
-  // Фин.итог "ЧИСТАЯ" — выделим зелёным/красным условно (просто жёлтым)
+  // 7. «ЧИСТАЯ» — жёлтый фон поверх светло-синего
   ver.getRange('A25:B25').setBackground('#ffe599');
 
-  // 4. Подзаголовки таблиц (Мастер/Сумма и т.д.) — жирный, серый фон
-  ['A28:B28','D28:E28','G28:I28','K28:L28','A51:D51','A76:B76','D76:E76','G76:H76'].forEach(function(rng){
+  // 8. Шапки таблиц (серый фон, жирный)
+  ['A30:B30','D30:E30','G30:H30','A48:B48','G48:I48','A103:B103','D103:E103','A123:D123'].forEach(function(rng){
     ver.getRange(rng).setFontWeight('bold').setBackground('#f3f3f3');
   });
 
-  // 5. Числовые форматы (разделитель тысяч)
-  ver.getRange('B5:B18').setNumberFormat('# ##0');
-  ver.getRange('E5:E16').setNumberFormat('# ##0');
-  ver.getRange('B21:B25').setNumberFormat('# ##0');
-  ver.getRange('E21:E23').setNumberFormat('# ##0');
-  ver.getRange('B29:B45').setNumberFormat('# ##0');   // суммы в Выручке мастеров
-  ver.getRange('E29:E45').setNumberFormat('# ##0');   // суммы в ЗП по мастерам
-  ver.getRange('H29:H45').setNumberFormat('# ##0');   // суммы в Поступлениях
-  ver.getRange('L29:L45').setNumberFormat('# ##0');   // суммы в Материалах мастера
-  ver.getRange('C52:C72').setNumberFormat('# ##0');   // суммы в Расходе (детализация)
-  ver.getRange('B77:B95').setNumberFormat('# ##0');   // Прочая выручка
-  ver.getRange('E77:E95').setNumberFormat('# ##0');   // Ретейл
-  ver.getRange('H77:H95').setNumberFormat('# ##0');   // Скидки
+  // 9. Числовые форматы (разделитель тысяч)
+  ver.getRange('B5:B18').setNumberFormat('# ##0');     // KPI левая
+  ver.getRange('E5:E16').setNumberFormat('# ##0');     // Расход по категориям
+  ver.getRange('B21:B25').setNumberFormat('# ##0');    // Фин.итог
+  ver.getRange('E21:E23').setNumberFormat('# ##0');    // Касса наличных
+
+  // Доходы и выручка
+  ver.getRange('B31:B45').setNumberFormat('# ##0');    // Выручка по мастерам
+  ver.getRange('E31:E45').setNumberFormat('# ##0');    // Прочая выручка
+  ver.getRange('H31:H45').setNumberFormat('# ##0');    // Ретейл
+  ver.getRange('B49:B95').setNumberFormat('# ##0');    // Скидки
+  ver.getRange('H49:H95').setNumberFormat('# ##0');    // Поступления (sum)
+
+  // Расходы и ЗП
+  ver.getRange('B104:B118').setNumberFormat('# ##0');  // ЗП по мастерам
+  ver.getRange('E104:E118').setNumberFormat('# ##0');  // Материалы мастера
+  ver.getRange('C124:C300').setNumberFormat('# ##0');  // Расход (детализация) — sum
 
   // Wrap text для длинных описаний расхода
-  ver.getRange('B52:B72').setWrap(true);
+  ver.getRange('B124:B300').setWrap(true);
 
-  // 6. Закрепить шапку (первые 2 строки)
+  // 10. Закрепить шапку (первые 2 строки)
   ver.setFrozenRows(2);
 
   // 7. Уникальные даты для выпадающего списка → колонка N
