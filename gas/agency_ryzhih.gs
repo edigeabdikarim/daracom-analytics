@@ -650,6 +650,95 @@ function AGRY_isoDate_(d) {
 }
 
 /**
+ * Создаёт/перезаписывает лист «Дашборд» — каркас с подписями и блоками.
+ * Формулы и форматирование — следующие шаги (через MCP / AGRY_formatDashboard).
+ *
+ * Идемпотентна.
+ */
+function AGRY_setupDashboard() {
+  const tgt = SpreadsheetApp.openById(AGRY_TARGET_ID);
+  let dash = tgt.getSheetByName('Дашборд');
+  if (!dash) {
+    dash = tgt.insertSheet('Дашборд');
+  } else {
+    dash.clear();
+    dash.clearConditionalFormatRules();
+    const protections = dash.getProtections(SpreadsheetApp.ProtectionType.RANGE);
+    protections.forEach(function(p){ p.remove(); });
+    const sheetProt = dash.getProtections(SpreadsheetApp.ProtectionType.SHEET);
+    sheetProt.forEach(function(p){ p.remove(); });
+  }
+
+  // ============ ШАПКА (rows 1-3) ============
+  dash.getRange('A1:H1').merge();
+  dash.getRange('A1').setValue('📊 Дашборд · Агенство Рыжих Ирина');
+
+  dash.getRange('A3').setValue('Период:');
+  // B3 — селектор недели (DV ставит Format-функция)
+  dash.getRange('D3').setValue('или');
+  dash.getRange('D3').setHorizontalAlignment('center');
+  // E3 — селектор месяца
+  dash.getRange('G3').setValue('Активный режим:');
+  // H3 — toggle (DV из 2 значений)
+
+  // ============ СЛУЖЕБНЫЕ J1:J6 (скрытая колонка J) — подписи ============
+  dash.getRange('J1').setValue('режим');
+  dash.getRange('J2').setValue('начало');
+  dash.getRange('J3').setValue('конец');
+  dash.getRange('J4').setValue('пред. начало');
+  dash.getRange('J5').setValue('пред. конец');
+  dash.getRange('J6').setValue('метка');
+
+  // ============ БЛОК 1: ДОХОД (rows 5-12) ============
+  dash.getRange('A5:H5').merge();
+  dash.getRange('A5').setValue('▓▓▓ ДОХОД ▓▓▓');
+
+  dash.getRange('A7').setValue('Итого доход');
+  dash.getRange('A8:B9').merge();   // место под крупное число
+  dash.getRange('A10').setValue('▲ к пред. периоду');
+
+  dash.getRange('D7:H7').merge();
+  dash.getRange('D7').setValue('По источникам');
+
+  // Шапка таблицы
+  dash.getRange('D8').setValue('Источник');
+  dash.getRange('E8:F8').merge(); dash.getRange('E8').setValue('Доля');
+  dash.getRange('G8').setValue('Сумма');
+  dash.getRange('H8').setValue('%');
+
+  // 3 строки данных + Итого
+  dash.getRange('D9').setValue('Выручка мастера');
+  dash.getRange('D10').setValue('Прочая выручка');
+  dash.getRange('D11').setValue('Ретейл');
+  dash.getRange('D12').setValue('ИТОГО');
+
+  // ============ БЛОК 2: РАСХОД (rows 14-30) ============
+  dash.getRange('A14:H14').merge();
+  dash.getRange('A14').setValue('▓▓▓ РАСХОД ▓▓▓');
+
+  dash.getRange('A16').setValue('Итого расход');
+  dash.getRange('A17:B18').merge();
+  dash.getRange('A19').setValue('▲ к пред. периоду');
+
+  dash.getRange('D16:H16').merge();
+  dash.getRange('D16').setValue('По 11 категориям (по убыванию)');
+
+  // ============ БЛОК 3: ЗП МАСТЕРОВ (rows 32-44) ============
+  dash.getRange('A32:H32').merge();
+  dash.getRange('A32').setValue('▓▓▓ ЗП МАСТЕРОВ ▓▓▓');
+
+  dash.getRange('A34').setValue('Итого ЗП мастеров');
+  dash.getRange('A35:B36').merge();
+  dash.getRange('A37').setValue('% от Выручки мастеров');
+
+  dash.getRange('D34:H34').merge();
+  dash.getRange('D34').setValue('По мастерам (по убыванию)');
+
+  Logger.log('Каркас «Дашборд» создан. Запусти AGRY_formatDashboard для стиля и DV.');
+  return { ok: true };
+}
+
+/**
  * Тестовая обёртка — посмотри логи в Apps Script Editor (View → Logs).
  * Должно быть ~17-18 недель и 4 полных месяца (Янв-Апр 2026).
  */
