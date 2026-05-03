@@ -552,3 +552,113 @@ function AGRY_setupVerifySheet() {
   Logger.log('Готово: лист «Сверка» переинициализирован под новую структуру (10 колонок).');
   return { ok: true };
 }
+
+// ============================================================================
+// ДАШБОРД (лист «Дашборд»)
+// ============================================================================
+
+/**
+ * Строит списки недель и полных месяцев из дат «Реестра 2026».
+ * Используется для DV-выпадающих списков на листе «Дашборд».
+ *
+ * Возвращает:
+ *   {
+ *     weeks:   [['W01-2026 (04-10 янв)', '2026-01-04', '2026-01-10'], ...],
+ *     months:  [['Январь 2026', '2026-01-01', '2026-01-31'], ...],   // только полные
+ *   }
+ *
+ * Полнота месяца определяется так: последний день месяца < сегодня.
+ */
+function AGRY_buildPeriodLists_() {
+  const tgt = SpreadsheetApp.openById(AGRY_TARGET_ID);
+  const reg = tgt.getSheetByName(AGRY_TARGET_SHEET);
+  if (!reg) throw new Error('Лист «' + AGRY_TARGET_SHEET + '» не найден');
+
+  const lastRow = reg.getLastRow();
+  if (lastRow < 2) return { weeks: [], months: [] };
+
+  const dates = reg.getRange(2, 1, lastRow - 1, 1).getValues()
+    .map(function(r){ return r[0]; })
+    .filter(function(v){ return v instanceof Date; });
+
+  if (!dates.length) return { weeks: [], months: [] };
+
+  const minD = new Date(Math.min.apply(null, dates));
+  const maxD = new Date(Math.max.apply(null, dates));
+  const today = new Date();
+
+  // ====== НЕДЕЛИ (понедельник → воскресенье) ======
+  const weeks = [];
+  const cur = AGRY_mondayOf_(minD);
+  while (cur <= maxD) {
+    const monday = new Date(cur);
+    const sunday = new Date(cur); sunday.setDate(sunday.getDate() + 6);
+    const weekNum = AGRY_isoWeek_(monday);
+    // ISO год недели = год её четверга (4-ый день недели)
+    const thursday = new Date(cur); thursday.setDate(thursday.getDate() + 3);
+    const isoYear = thursday.getFullYear();
+    // Если неделя пересекает границу месяца — показать оба месяца
+    const monStart = monday.getMonth();
+    const monEnd = sunday.getMonth();
+    const range = (monStart === monEnd)
+      ? (monday.getDate() + '-' + sunday.getDate() + ' ' + AGRY_MONTHS[monStart + 1])
+      : (monday.getDate() + ' ' + AGRY_MONTHS[monStart + 1] + ' - ' + sunday.getDate() + ' ' + AGRY_MONTHS[monEnd + 1]);
+    const label = 'W' + String(weekNum).padStart(2, '0') + '-' + isoYear + ' (' + range + ')';
+    weeks.push([label, AGRY_isoDate_(monday), AGRY_isoDate_(sunday)]);
+    cur.setDate(cur.getDate() + 7);
+  }
+
+  // ====== МЕСЯЦЫ (только полные — где последний день < сегодня) ======
+  const monthsFull = ['', 'Январь','Февраль','Март','Апрель','Май','Июнь',
+                          'Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
+  const months = [];
+  const monthCur = new Date(minD.getFullYear(), minD.getMonth(), 1);
+  while (monthCur <= maxD) {
+    const first = new Date(monthCur.getFullYear(), monthCur.getMonth(), 1);
+    const last = new Date(monthCur.getFullYear(), monthCur.getMonth() + 1, 0);
+    if (last < today) {
+      const label = monthsFull[monthCur.getMonth() + 1] + ' ' + monthCur.getFullYear();
+      months.push([label, AGRY_isoDate_(first), AGRY_isoDate_(last)]);
+    }
+    monthCur.setMonth(monthCur.getMonth() + 1);
+  }
+
+  return { weeks: weeks, months: months };
+}
+
+function AGRY_mondayOf_(d) {
+  const out = new Date(d);
+  const day = out.getDay(); // 0=вс, 1=пн ...
+  const diff = (day === 0 ? -6 : 1 - day);
+  out.setDate(out.getDate() + diff);
+  out.setHours(0, 0, 0, 0);
+  return out;
+}
+
+function AGRY_isoWeek_(d) {
+  const dt = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+  const dayNum = dt.getUTCDay() || 7;
+  dt.setUTCDate(dt.getUTCDate() + 4 - dayNum);
+  const yearStart = new Date(Date.UTC(dt.getUTCFullYear(), 0, 1));
+  return Math.ceil((((dt - yearStart) / 86400000) + 1) / 7);
+}
+
+function AGRY_isoDate_(d) {
+  return d.getFullYear() + '-'
+    + String(d.getMonth() + 1).padStart(2, '0') + '-'
+    + String(d.getDate()).padStart(2, '0');
+}
+
+/**
+ * Тестовая обёртка — посмотри логи в Apps Script Editor (View → Logs).
+ * Должно быть ~17-18 недель и 4 полных месяца (Янв-Апр 2026).
+ */
+function AGRY_test_periodLists() {
+  const r = AGRY_buildPeriodLists_();
+  Logger.log('Недель: ' + r.weeks.length + ', месяцев: ' + r.months.length);
+  if (r.weeks.length) {
+    Logger.log('Первая неделя: ' + JSON.stringify(r.weeks[0]));
+    Logger.log('Последняя неделя: ' + JSON.stringify(r.weeks[r.weeks.length - 1]));
+  }
+  Logger.log('Месяцы: ' + JSON.stringify(r.months));
+}
