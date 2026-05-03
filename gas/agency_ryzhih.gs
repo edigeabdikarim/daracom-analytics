@@ -739,6 +739,167 @@ function AGRY_setupDashboard() {
 }
 
 /**
+ * Применяет форматирование к листу «Дашборд» + ставит DV для селекторов.
+ * Запускать ПОСЛЕ AGRY_setupDashboard.
+ *
+ * Идемпотентна.
+ */
+function AGRY_formatDashboard() {
+  const tgt = SpreadsheetApp.openById(AGRY_TARGET_ID);
+  const dash = tgt.getSheetByName('Дашборд');
+  if (!dash) throw new Error('Лист «Дашборд» не найден — сначала запусти AGRY_setupDashboard');
+
+  // 1. Ширины колонок
+  dash.setColumnWidth(1, 140);   // A — лейблы
+  dash.setColumnWidth(2, 160);   // B — числа KPI
+  dash.setColumnWidth(3, 20);    // C — gap
+  dash.setColumnWidth(4, 180);   // D — название источника / категории / мастера
+  dash.setColumnWidth(5, 80);    // E — бар (часть 1)
+  dash.setColumnWidth(6, 60);    // F — бар (часть 2)
+  dash.setColumnWidth(7, 110);   // G — сумма
+  dash.setColumnWidth(8, 70);    // H — %
+
+  // 2. Заголовок листа
+  dash.getRange('A1').setFontWeight('bold').setFontSize(16)
+    .setBackground('#1c4587').setFontColor('#ffffff')
+    .setHorizontalAlignment('center').setVerticalAlignment('middle');
+  dash.setRowHeight(1, 40);
+
+  // 3. Шапка с селекторами (row 3)
+  dash.setRowHeight(3, 32);
+  dash.getRange('A3').setFontWeight('bold');
+  dash.getRange('G3').setFontWeight('bold');
+
+  // 4. Полосы блоков
+  dash.getRange('A5').setFontWeight('bold').setFontSize(11)
+    .setBackground('#e8f5e9').setFontColor('#1b5e20')
+    .setHorizontalAlignment('center');
+  dash.getRange('A14').setFontWeight('bold').setFontSize(11)
+    .setBackground('#fce8e6').setFontColor('#b71c1c')
+    .setHorizontalAlignment('center');
+  dash.getRange('A32').setFontWeight('bold').setFontSize(11)
+    .setBackground('#e3f2fd').setFontColor('#0d47a1')
+    .setHorizontalAlignment('center');
+
+  // 5. KPI-чипы — Доход
+  dash.getRange('A7').setFontSize(11).setFontColor('#ffffff').setBackground('#1b5e20')
+    .setHorizontalAlignment('center').setFontWeight('bold');
+  dash.getRange('A8:B9').setFontSize(28).setFontWeight('bold')
+    .setFontColor('#ffffff').setBackground('#1b5e20')
+    .setHorizontalAlignment('center').setVerticalAlignment('middle')
+    .setNumberFormat('# ##0');
+  dash.getRange('A10').setFontSize(11).setFontColor('#ffffff').setBackground('#1b5e20')
+    .setHorizontalAlignment('center');
+
+  // 6. KPI-чипы — Расход
+  dash.getRange('A16').setFontSize(11).setFontColor('#ffffff').setBackground('#b71c1c')
+    .setHorizontalAlignment('center').setFontWeight('bold');
+  dash.getRange('A17:B18').setFontSize(28).setFontWeight('bold')
+    .setFontColor('#ffffff').setBackground('#b71c1c')
+    .setHorizontalAlignment('center').setVerticalAlignment('middle')
+    .setNumberFormat('# ##0');
+  dash.getRange('A19').setFontSize(11).setFontColor('#ffffff').setBackground('#b71c1c')
+    .setHorizontalAlignment('center');
+
+  // 7. KPI-чипы — ЗП мастеров
+  dash.getRange('A34').setFontSize(11).setFontColor('#ffffff').setBackground('#0d47a1')
+    .setHorizontalAlignment('center').setFontWeight('bold');
+  dash.getRange('A35:B36').setFontSize(28).setFontWeight('bold')
+    .setFontColor('#ffffff').setBackground('#0d47a1')
+    .setHorizontalAlignment('center').setVerticalAlignment('middle')
+    .setNumberFormat('# ##0');
+  dash.getRange('A37').setFontSize(11).setFontColor('#ffffff').setBackground('#0d47a1')
+    .setHorizontalAlignment('center');
+
+  // 8. Заголовки блоков справа
+  ['D7:H7', 'D16:H16', 'D34:H34'].forEach(function(rng){
+    dash.getRange(rng).setFontWeight('bold').setFontSize(11)
+      .setBackground('#1c4587').setFontColor('#ffffff')
+      .setHorizontalAlignment('center');
+  });
+
+  // 9. Шапка таблицы Доход (D8:H8)
+  dash.getRange('D8:H8').setFontWeight('bold').setBackground('#f3f3f3');
+
+  // 10. Числовые форматы для таблицы Доход
+  dash.getRange('G9:G12').setNumberFormat('# ##0');
+  dash.getRange('H9:H12').setNumberFormat('0%');
+
+  // 11. ИТОГО строка Дохода
+  dash.getRange('D12:H12').setBackground('#e8f5e9').setFontWeight('bold');
+
+  // 12. Frozen
+  dash.setFrozenRows(3);
+
+  // ============ DV для селекторов и справочники в скрытых M-R ============
+  // M (13) = метка недели,  O (15) = start ISO недели,  P (16) = end ISO
+  // N (14) = метка месяца,  Q (17) = start ISO месяца, R (18) = end ISO
+  const lists = AGRY_buildPeriodLists_();
+
+  dash.getRange(1, 13, 200, 6).clearContent();
+
+  if (lists.weeks.length) {
+    dash.getRange(1, 13, lists.weeks.length, 1)
+      .setValues(lists.weeks.map(function(w){return [w[0]];}));
+    dash.getRange(1, 15, lists.weeks.length, 1)
+      .setValues(lists.weeks.map(function(w){return [w[1]];}));
+    dash.getRange(1, 16, lists.weeks.length, 1)
+      .setValues(lists.weeks.map(function(w){return [w[2]];}));
+
+    const ruleW = SpreadsheetApp.newDataValidation()
+      .requireValueInRange(dash.getRange(1, 13, lists.weeks.length, 1), true)
+      .setAllowInvalid(false).setHelpText('Выбери неделю')
+      .build();
+    dash.getRange('B3').setDataValidation(ruleW);
+    if (!dash.getRange('B3').getValue()) {
+      dash.getRange('B3').setValue(lists.weeks[lists.weeks.length - 1][0]);
+    }
+  }
+
+  if (lists.months.length) {
+    dash.getRange(1, 14, lists.months.length, 1)
+      .setValues(lists.months.map(function(m){return [m[0]];}));
+    dash.getRange(1, 17, lists.months.length, 1)
+      .setValues(lists.months.map(function(m){return [m[1]];}));
+    dash.getRange(1, 18, lists.months.length, 1)
+      .setValues(lists.months.map(function(m){return [m[2]];}));
+
+    const ruleM = SpreadsheetApp.newDataValidation()
+      .requireValueInRange(dash.getRange(1, 14, lists.months.length, 1), true)
+      .setAllowInvalid(false).setHelpText('Выбери полный месяц')
+      .build();
+    dash.getRange('E3').setDataValidation(ruleM);
+    if (!dash.getRange('E3').getValue()) {
+      dash.getRange('E3').setValue(lists.months[lists.months.length - 1][0]);
+    }
+  }
+
+  // Toggle режима
+  const ruleMode = SpreadsheetApp.newDataValidation()
+    .requireValueInList(['Неделя', 'Месяц'], true)
+    .setAllowInvalid(false).setHelpText('Что показывать')
+    .build();
+  dash.getRange('H3').setDataValidation(ruleMode);
+  if (!dash.getRange('H3').getValue()) {
+    dash.getRange('H3').setValue('Неделя');
+  }
+
+  // Скрыть служебную колонку J и справочники M-R
+  dash.hideColumns(10);
+  dash.hideColumns(13, 6);
+
+  // 13. Мягкая защита: предупреждение при попытке править защищённую зону
+  const allProt = dash.protect().setDescription('Дашборд — read only');
+  allProt.setUnprotectedRanges([
+    dash.getRange('B3'), dash.getRange('E3'), dash.getRange('H3')
+  ]);
+  allProt.setWarningOnly(true);
+
+  Logger.log('Форматирование «Дашборд» применено: ширины, цвета, DV для B3/E3/H3, защита.');
+  return { ok: true };
+}
+
+/**
  * Тестовая обёртка — посмотри логи в Apps Script Editor (View → Logs).
  * Должно быть ~17-18 недель и 4 полных месяца (Янв-Апр 2026).
  */
