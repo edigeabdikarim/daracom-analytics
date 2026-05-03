@@ -343,22 +343,22 @@ function AGRY_formatVerifySheet() {
   });
 
   // 9. Числовые форматы (разделитель тысяч)
-  ver.getRange('B5:B18').setNumberFormat('# ##0');     // KPI левая
-  ver.getRange('E5:E16').setNumberFormat('# ##0');     // Расход по категориям
-  ver.getRange('B21:B25').setNumberFormat('# ##0');    // Фин.итог
-  ver.getRange('E21:E23').setNumberFormat('# ##0');    // Касса наличных
+  ver.getRange('B5:B18').setNumberFormat('#,##0');     // KPI левая
+  ver.getRange('E5:E16').setNumberFormat('#,##0');     // Расход по категориям
+  ver.getRange('B21:B25').setNumberFormat('#,##0');    // Фин.итог
+  ver.getRange('E21:E23').setNumberFormat('#,##0');    // Касса наличных
 
   // Доходы и выручка
-  ver.getRange('B31:B45').setNumberFormat('# ##0');    // Выручка по мастерам
-  ver.getRange('E31:E45').setNumberFormat('# ##0');    // Прочая выручка
-  ver.getRange('H31:H45').setNumberFormat('# ##0');    // Ретейл
-  ver.getRange('B49:B95').setNumberFormat('# ##0');    // Скидки
-  ver.getRange('H49:H95').setNumberFormat('# ##0');    // Поступления (sum)
+  ver.getRange('B31:B45').setNumberFormat('#,##0');    // Выручка по мастерам
+  ver.getRange('E31:E45').setNumberFormat('#,##0');    // Прочая выручка
+  ver.getRange('H31:H45').setNumberFormat('#,##0');    // Ретейл
+  ver.getRange('B49:B95').setNumberFormat('#,##0');    // Скидки
+  ver.getRange('H49:H95').setNumberFormat('#,##0');    // Поступления (sum)
 
   // Расходы и ЗП
-  ver.getRange('B104:B118').setNumberFormat('# ##0');  // ЗП по мастерам
-  ver.getRange('E104:E118').setNumberFormat('# ##0');  // Материалы мастера
-  ver.getRange('C124:C300').setNumberFormat('# ##0');  // Расход (детализация) — sum
+  ver.getRange('B104:B118').setNumberFormat('#,##0');  // ЗП по мастерам
+  ver.getRange('E104:E118').setNumberFormat('#,##0');  // Материалы мастера
+  ver.getRange('C124:C300').setNumberFormat('#,##0');  // Расход (детализация) — sum
 
   // Wrap text для длинных описаний расхода
   ver.getRange('B124:B300').setWrap(true);
@@ -528,9 +528,9 @@ function AGRY_setupVerifySheet() {
   }
 
   // Числовые форматы
-  ver.getRange('B5:B16').setNumberFormat('# ##0');
-  ver.getRange('E6:E8').setNumberFormat('# ##0');
-  ver.getRange('E11:E21').setNumberFormat('# ##0');
+  ver.getRange('B5:B16').setNumberFormat('#,##0');
+  ver.getRange('E6:E8').setNumberFormat('#,##0');
+  ver.getRange('E11:E21').setNumberFormat('#,##0');
 
   // Скрыть служебную колонку N
   ver.hideColumns(14);
@@ -787,7 +787,7 @@ function AGRY_formatDashboard() {
   dash.getRange('A8:B9').setFontSize(28).setFontWeight('bold')
     .setFontColor('#ffffff').setBackground('#1b5e20')
     .setHorizontalAlignment('center').setVerticalAlignment('middle')
-    .setNumberFormat('# ##0');
+    .setNumberFormat('#,##0');
   dash.getRange('A10').setFontSize(11).setFontColor('#ffffff').setBackground('#1b5e20')
     .setHorizontalAlignment('center');
 
@@ -797,7 +797,7 @@ function AGRY_formatDashboard() {
   dash.getRange('A17:B18').setFontSize(28).setFontWeight('bold')
     .setFontColor('#ffffff').setBackground('#b71c1c')
     .setHorizontalAlignment('center').setVerticalAlignment('middle')
-    .setNumberFormat('# ##0');
+    .setNumberFormat('#,##0');
   dash.getRange('A19').setFontSize(11).setFontColor('#ffffff').setBackground('#b71c1c')
     .setHorizontalAlignment('center');
 
@@ -807,7 +807,7 @@ function AGRY_formatDashboard() {
   dash.getRange('A35:B36').setFontSize(28).setFontWeight('bold')
     .setFontColor('#ffffff').setBackground('#0d47a1')
     .setHorizontalAlignment('center').setVerticalAlignment('middle')
-    .setNumberFormat('# ##0');
+    .setNumberFormat('#,##0');
   dash.getRange('A37').setFontSize(11).setFontColor('#ffffff').setBackground('#0d47a1')
     .setHorizontalAlignment('center');
 
@@ -821,12 +821,23 @@ function AGRY_formatDashboard() {
   // 9. Шапка таблицы Доход (D8:H8)
   dash.getRange('D8:H8').setFontWeight('bold').setBackground('#f3f3f3');
 
-  // 10. Числовые форматы для таблицы Доход
-  dash.getRange('G9:G12').setNumberFormat('# ##0');
+  // 10. Числовые форматы — Доход
+  dash.getRange('G9:G12').setNumberFormat('#,##0');
   dash.getRange('H9:H12').setNumberFormat('0%');
+
+  // 10b. Числовые форматы — Расход (E18:E28 — суммы из QUERY)
+  dash.getRange('E18:E28').setNumberFormat('#,##0');
+
+  // 10c. Числовые форматы — ЗП мастеров (E36:E50, до 15 мастеров)
+  dash.getRange('E36:E50').setNumberFormat('#,##0');
 
   // 11. ИТОГО строка Дохода
   dash.getRange('D12:H12').setBackground('#e8f5e9').setFontWeight('bold');
+
+  // 11b. Шапки таблиц Расхода и ЗП мастеров (D17:E17 и D35:E35) —
+  // их пишет QUERY, делаем серую плашку
+  dash.getRange('D17:E17').setFontWeight('bold').setBackground('#f3f3f3');
+  dash.getRange('D35:E35').setFontWeight('bold').setBackground('#f3f3f3');
 
   // 12. Frozen
   dash.setFrozenRows(3);
