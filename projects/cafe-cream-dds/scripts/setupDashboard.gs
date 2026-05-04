@@ -107,7 +107,7 @@ function applyTotalsStyles_(sh) {
 
 /* ───────────────────────── 7. Числовые форматы ───────────────────────── */
 function applyNumberFormats_(sh) {
-  const numFmt = '# ##0;[RED]-# ##0;-';
+  const numFmt = '#,##0;[RED]-#,##0;-';
   // KPI
   sh.getRange('B5:E5').setNumberFormat(numFmt);
   // Блок Доходов и Расходов — суммы
@@ -117,8 +117,8 @@ function applyNumberFormats_(sh) {
   sh.getRange('B83:H89').setNumberFormat(numFmt);
   sh.getRange('B90').setNumberFormat(numFmt);
   // Проценты
-  sh.getRange('E9:E21').setNumberFormat('0,0%');
-  sh.getRange('E24:E79').setNumberFormat('0,0%');
+  sh.getRange('E9:E21').setNumberFormat('0.0%');
+  sh.getRange('E24:E79').setNumberFormat('0.0%');
 }
 
 /* ───────────────────────── 8. Условное форматирование ───────────────────────── */
