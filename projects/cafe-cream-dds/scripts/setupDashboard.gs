@@ -37,6 +37,7 @@ function setupDashboard() {
   applyNumberFormats_(sh);
   applyConditionalFormats_(sh);
   applyMatrixStyles_(sh);
+  applySalaryDetailStyles_(sh);
   applyFrozenAndWidths_(sh);
   hideHelperCell_(sh);
 
@@ -123,7 +124,8 @@ function applyNumberFormats_(sh) {
 
 /* ───────────────────────── 8. Условное форматирование ───────────────────────── */
 function applyConditionalFormats_(sh) {
-  const rules = sh.getConditionalFormatRules();
+  // Перезаписываем все правила одним списком (без дублирования при повторном запуске)
+  const rules = [];
 
   // 8.1: Нулевые статьи — серый текст (внутри блоков Доходы и Расходы)
   rules.push(SpreadsheetApp.newConditionalFormatRule()
@@ -132,38 +134,7 @@ function applyConditionalFormats_(sh) {
     .setRanges([sh.getRange('A9:E78')])
     .build());
 
-  // 8.2: Топ-расходы (модуль > 1 млн ₸) — жёлтый фон, bold
-  rules.push(SpreadsheetApp.newConditionalFormatRule()
-    .whenFormulaSatisfied('=AND($B25<>"";$D25<-1000000)')
-    .setBackground('#fff2a8').setBold(true)
-    .setRanges([sh.getRange('A25:E78')])
-    .build());
-
-  // 8.3: KPI «Сальдо оборота» (D5) — цвет по знаку
-  rules.push(SpreadsheetApp.newConditionalFormatRule()
-    .whenNumberLessThan(0)
-    .setFontColor('#cc0000').setBold(true)
-    .setRanges([sh.getRange('D5')])
-    .build());
-  rules.push(SpreadsheetApp.newConditionalFormatRule()
-    .whenNumberGreaterThan(0)
-    .setFontColor('#0b8043').setBold(true)
-    .setRanges([sh.getRange('D5')])
-    .build());
-
-  // 8.4: KPI «Опер. поток» (E5) — цвет по знаку
-  rules.push(SpreadsheetApp.newConditionalFormatRule()
-    .whenNumberLessThan(0)
-    .setFontColor('#cc0000').setBold(true)
-    .setRanges([sh.getRange('E5')])
-    .build());
-  rules.push(SpreadsheetApp.newConditionalFormatRule()
-    .whenNumberGreaterThan(0)
-    .setFontColor('#0b8043').setBold(true)
-    .setRanges([sh.getRange('E5')])
-    .build());
-
-  // 8.5: Непарные операции (B90) — красный текст если ≠ 0
+  // 8.2: Непарные тех. операции (B90) — красный bold + светло-розовый фон если ≠ 0
   rules.push(SpreadsheetApp.newConditionalFormatRule()
     .whenNumberNotEqualTo(0)
     .setFontColor('#cc0000').setBold(true).setBackground('#fff0f0')
@@ -171,6 +142,18 @@ function applyConditionalFormats_(sh) {
     .build());
 
   sh.setConditionalFormatRules(rules);
+}
+
+/* ───────────────────────── 9.5. Стили блока «Детализация по зарплатам» ───────────────────────── */
+function applySalaryDetailStyles_(sh) {
+  // Заголовок блока (как у других блочных заголовков)
+  sh.getRange('A94:C94').setBackground('#fce5cd').setFontWeight('bold').setFontSize(11);
+  // Подсказка под заголовком — мелкая курсивная
+  sh.getRange('A95:C95').setFontStyle('italic').setFontColor('#777777').setFontSize(9);
+  // Шапка таблицы (Получатель / Статья / Сумма)
+  sh.getRange('A97:C97').setBackground('#e8e8e8').setFontWeight('bold');
+  // Числовой формат для колонки сумм (с запасом до строки 200)
+  sh.getRange('C98:C200').setNumberFormat('#,##0;[RED]-#,##0;-');
 }
 
 /* ───────────────────────── 9. Стили матрицы ───────────────────────── */
@@ -189,14 +172,14 @@ function applyMatrixStyles_(sh) {
 /* ───────────────────────── 10. Заморозка + ширина колонок ───────────────────────── */
 function applyFrozenAndWidths_(sh) {
   sh.setFrozenRows(6);
-  sh.setColumnWidth(1, 220);  // A
-  sh.setColumnWidth(2, 240);  // B
-  sh.setColumnWidth(3, 60);   // C (мало используется)
-  sh.setColumnWidth(4, 150);  // D Сумма
-  sh.setColumnWidth(5, 90);   // E % / Сходимость
-  sh.setColumnWidth(6, 130);  // F селектор
+  sh.setColumnWidth(1, 240);  // A — статьи и имена получателей
+  sh.setColumnWidth(2, 260);  // B — суб-статьи / статья ЗП
+  sh.setColumnWidth(3, 150);  // C — сумма ЗП в детализации
+  sh.setColumnWidth(4, 150);  // D — Сумма
+  sh.setColumnWidth(5, 90);   // E — % от итого
+  sh.setColumnWidth(6, 130);  // F — селектор месяца
   sh.setColumnWidth(7, 120);  // G
-  sh.setColumnWidth(8, 130);  // H Итого ИЗ
+  sh.setColumnWidth(8, 130);  // H — Итого ИЗ
 }
 
 /* ───────────────────────── 11. Скрыть служебную ячейку F2 ───────────────────────── */
