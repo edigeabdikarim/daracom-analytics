@@ -18,7 +18,7 @@
  * Запуск: вручную из меню Apps Script — функция AGRY_importAll().
  */
 
-const AGRY_SOURCE_ID = '1f4iN9JFofq41NomS4zdd5oG-bNncYVz2ezvnhKDLWY8';
+const AGRY_SOURCE_ID = '1TdFM0GjLlZpZBMCAEYgS9NfRVjAeLJijb5J8puFy_QI';
 const AGRY_TARGET_ID = '1cGXMzCKHLnitYMLgMABx2-c7ImVnb7p3XC2yL8ozvR4';
 const AGRY_TARGET_SHEET = 'Реестр 2026';
 const AGRY_NUM_COLS = 10;
@@ -608,7 +608,7 @@ function AGRY_buildPeriodLists_() {
     cur.setDate(cur.getDate() + 7);
   }
 
-  // ====== МЕСЯЦЫ (только полные — где последний день < сегодня) ======
+  // ====== МЕСЯЦЫ (все, включая текущий незавершённый — с пометкой) ======
   const monthsFull = ['', 'Январь','Февраль','Март','Апрель','Май','Июнь',
                           'Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
   const months = [];
@@ -616,10 +616,11 @@ function AGRY_buildPeriodLists_() {
   while (monthCur <= maxD) {
     const first = new Date(monthCur.getFullYear(), monthCur.getMonth(), 1);
     const last = new Date(monthCur.getFullYear(), monthCur.getMonth() + 1, 0);
-    if (last < today) {
-      const label = monthsFull[monthCur.getMonth() + 1] + ' ' + monthCur.getFullYear();
-      months.push([label, AGRY_isoDate_(first), AGRY_isoDate_(last)]);
+    let label = monthsFull[monthCur.getMonth() + 1] + ' ' + monthCur.getFullYear();
+    if (last >= today) {
+      label += ' (по ' + String(today.getDate()).padStart(2, '0') + '.' + String(today.getMonth() + 1).padStart(2, '0') + ')';
     }
+    months.push([label, AGRY_isoDate_(first), AGRY_isoDate_(last)]);
     monthCur.setMonth(monthCur.getMonth() + 1);
   }
 
