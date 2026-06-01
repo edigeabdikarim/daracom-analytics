@@ -74,7 +74,222 @@
 </div>
 
 <script>
-/* JS добавляется в Task 4 */
+const GAS_URL = 'PASTE_GAS_EXEC_URL_HERE'; // ← /exec URL веб-приложения GAS
+const CACHE_TTL_MS = 30 * 60 * 1000;
+const MONTH_NAMES = ['Январь','Февраль','Март','Апрель','Май','Июнь',
+  'Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
+
+let state = {
+  cafe: 'terrenkur',
+  month: new Date().getMonth() + 1,
+  hideZeros: true
+};
+
+// ── Форматирование ──
+function fmt(n) {
+  const r = Math.round(n);
+  return r.toLocaleString('ru-RU').replace(/ | /g, ' ');
+}
+function escHtml(s) {
+  return String(s).replace(/[&<>"]/g, c =>
+    ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;' }[c]));
+}
+
+// ── Загрузка с кэшем ──
+function cacheKey(cafe, month) { return 'cafes_dds_' + cafe + '_' + month; }
+
+async function loadData(cafe, month, force) {
+  const key = cacheKey(cafe, month);
+  if (!force) {
+    const raw = localStorage.getItem(key);
+    if (raw) {
+      try {
+        const c = JSON.parse(raw);
+        if (c && c.ts && Date.now() - c.ts < CACHE_TTL_MS) return c.data;
+      } catch (e) {}
+    }
+  }
+  const url = GAS_URL + '?cafe=' + encodeURIComponent(cafe) + '&month=' + month;
+  const resp = await fetch(url, { method: 'GET', redirect: 'follow' });
+  const j = await resp.json();
+  if (!j.ok) throw new Error(j.error || 'Ошибка GAS');
+  try { localStorage.setItem(key, JSON.stringify({ ts: Date.now(), data: j.data })); } catch (e) {}
+  return j.data;
+}
+
+// ── Расчёт матрицы (вся математика здесь) ──
+function buildMatrix(data) {
+  // Кошельки: безнал сверху, нал ниже; внутри — порядок из настроек.
+  const wallets = data.wallets.slice().sort((a, b) =>
+    (a.type === b.type) ? 0 : (a.type === 'безнал' ? -1 : 1));
+
+  // Мета по статьям + порядок.
+  const artMeta = {};
+  const order = [];
+  data.articles.forEach(a => { if (!artMeta[a.name]) { artMeta[a.name] = a; order.push(a.name); } });
+
+  // Агрегация: cell[article][wallet] = сумма. Переводы исключаем.
+  const cell = {};
+  data.rows.forEach(r => {
+    if (r.activity === 'Техническая операция') return;
+    if (r.section === 'Операция') return;
+    const art = r.article || 'Прочее';
+    if (!cell[art]) cell[art] = {};
+    cell[art][r.wallet] = (cell[art][r.wallet] || 0) + r.amount;
+  });
+
+  // Статьи без описания в справочнике (встретились в строках) — добавить в конец.
+  Object.keys(cell).forEach(name => {
+    if (!artMeta[name]) {
+      artMeta[name] = { name, section: 'Прочее', isIncome: false };
+      order.push(name);
+    }
+  });
+
+  // Группировка по разделам. Тип раздела = тип первой его статьи в порядке листа.
+  const sectionsOrder = [];
+  const sectionMap = {};
+  order.forEach(name => {
+    const m = artMeta[name];
+    if (!sectionMap[m.section]) {
+      sectionMap[m.section] = { name: m.section, isIncome: m.isIncome, articles: [] };
+      sectionsOrder.push(m.section);
+    }
+    const byWallet = {};
+    let total = 0;
+    wallets.forEach(w => {
+      const v = (cell[name] && cell[name][w.name]) || 0;
+      byWallet[w.name] = v; total += v;
+    });
+    sectionMap[m.section].articles.push({ name, byWallet, total });
+  });
+
+  // Доходные разделы — сверху, расходные — ниже.
+  const groups = sectionsOrder.map(s => sectionMap[s]);
+  groups.sort((a, b) => (a.isIncome === b.isIncome) ? 0 : (a.isIncome ? -1 : 1));
+
+  // Подытоги.
+  groups.forEach(g => {
+    g.subtotals = {};
+    wallets.forEach(w => {
+      g.subtotals[w.name] = g.articles.reduce((s, a) => s + (a.byWallet[w.name] || 0), 0);
+    });
+    g.subtotalTotal = g.articles.reduce((s, a) => s + a.total, 0);
+  });
+
+  const totalIncome = groups.filter(g => g.isIncome)
+    .reduce((s, g) => s + g.subtotalTotal, 0);
+
+  return { wallets, groups, totalIncome };
+}
+
+// ── Рендер ──
+function cellHtml(v) {
+  if (Math.abs(v) < 0.01) return '<span class="sm-zero">—</span>';
+  return '<span class="' + (v > 0 ? 'sm-income' : 'sm-expense') + '">' + fmt(v) + '</span>';
+}
+function pctHtml(v, totalIncome) {
+  if (!totalIncome || Math.abs(v) < 0.01) return '<span class="sm-zero">—</span>';
+  return '<span class="pct">' + (Math.abs(v) / totalIncome * 100).toFixed(1) + '%</span>';
+}
+
+function renderMatrix(data) {
+  const { wallets, groups, totalIncome } = buildMatrix(data);
+  const box = document.getElementById('matrix');
+
+  if (!data.rows.length) {
+    box.innerHTML = '<div id="state">Нет данных за ' +
+      escHtml(MONTH_NAMES[state.month - 1]) + '</div>';
+    return;
+  }
+
+  const nb = wallets.filter(w => w.type === 'безнал').length;
+  const nc = wallets.length - nb;
+
+  let h = '<table class="sprint-tbl"><thead><tr>';
+  h += '<th rowspan="2">Статья</th>';
+  if (nb) h += '<th colspan="' + nb + '">Безналичные</th>';
+  if (nc) h += '<th colspan="' + nc + '">Наличные</th>';
+  h += '<th rowspan="2" class="col-total">Итого</th><th rowspan="2">%</th></tr><tr>';
+  wallets.forEach(w => { h += '<th>' + escHtml(w.name) + '</th>'; });
+  h += '</tr></thead><tbody>';
+
+  groups.forEach(g => {
+    const nz = g.articles.filter(a => Math.abs(a.total) >= 0.01);
+    if (state.hideZeros && nz.length === 0 && Math.abs(g.subtotalTotal) < 0.01) return;
+
+    h += '<tr class="' + (g.isIncome ? 'grp-income' : 'grp-expense') + '">';
+    h += '<td>' + escHtml(g.name) + '</td>';
+    wallets.forEach(w => { h += '<td>' + cellHtml(g.subtotals[w.name]) + '</td>'; });
+    h += '<td class="col-total">' + cellHtml(g.subtotalTotal) + '</td>';
+    h += '<td>' + pctHtml(g.subtotalTotal, totalIncome) + '</td></tr>';
+
+    const arts = state.hideZeros ? nz : g.articles;
+    arts.forEach(a => {
+      h += '<tr class="art"><td>' + escHtml(a.name) + '</td>';
+      wallets.forEach(w => { h += '<td>' + cellHtml(a.byWallet[w.name]) + '</td>'; });
+      h += '<td class="col-total">' + cellHtml(a.total) + '</td>';
+      h += '<td>' + pctHtml(a.total, totalIncome) + '</td></tr>';
+    });
+  });
+
+  h += '</tbody></table>';
+  box.innerHTML = h;
+}
+
+// ── Оркестрация ──
+async function refresh(force) {
+  const stateEl = document.getElementById('state');
+  const box = document.getElementById('matrix');
+  stateEl.textContent = 'Загрузка…';
+  stateEl.classList.remove('hidden');
+  box.classList.add('hidden');
+  document.getElementById('title').textContent =
+    'ДДС · ' + (state.cafe === 'dostyk' ? 'Достык' : 'Терренкур') +
+    ' · ' + MONTH_NAMES[state.month - 1] + ' 2026';
+  try {
+    const data = await loadData(state.cafe, state.month, force);
+    renderMatrix(data);
+    stateEl.classList.add('hidden');
+    box.classList.remove('hidden');
+  } catch (e) {
+    stateEl.textContent = 'Ошибка: ' + e.message;
+  }
+}
+
+// ── Инициализация ──
+function init() {
+  const sel = document.getElementById('monthSel');
+  for (let m = 1; m <= 12; m++) {
+    const o = document.createElement('option');
+    o.value = m; o.textContent = MONTH_NAMES[m - 1];
+    if (m === state.month) o.selected = true;
+    sel.appendChild(o);
+  }
+  sel.addEventListener('change', () => { state.month = parseInt(sel.value, 10); refresh(false); });
+
+  document.getElementById('cafeSeg').addEventListener('click', e => {
+    const btn = e.target.closest('button[data-cafe]');
+    if (!btn) return;
+    state.cafe = btn.dataset.cafe;
+    document.querySelectorAll('#cafeSeg button').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    refresh(false);
+  });
+
+  document.getElementById('hideZeros').addEventListener('change', e => {
+    state.hideZeros = e.target.checked;
+    const raw = localStorage.getItem(cacheKey(state.cafe, state.month));
+    if (raw) { try { renderMatrix(JSON.parse(raw).data); } catch (err) { refresh(false); } }
+  });
+
+  document.getElementById('refreshBtn').addEventListener('click', () => refresh(true));
+  document.getElementById('printBtn').addEventListener('click', () => window.print());
+
+  refresh(false);
+}
+
+init();
 </script>
 </body>
 </html>
