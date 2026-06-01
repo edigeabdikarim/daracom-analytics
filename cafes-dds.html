@@ -33,7 +33,9 @@
                 background: #fff; }
   .sprint-tbl th { background: #fff; color: #111; padding: 6px 8px; text-align: right;
                    font-weight: 700; white-space: nowrap; border: 1px solid #111; }
-  .sprint-tbl th:first-child { text-align: left; min-width: 200px; }
+  .sprint-tbl th:first-child { text-align: left; width: 220px; }
+  .sprint-tbl th.col-wallet { width: 104px; white-space: normal; }
+  .sprint-tbl th.col-pct, .sprint-tbl td.col-pct { width: 54px; }
   .sprint-tbl td { padding: 5px 8px; text-align: right; white-space: nowrap;
                    border: 1px solid #D1D5DB; background: #fff; color: #111; }
   .sprint-tbl td:first-child { text-align: left; }
@@ -211,10 +213,12 @@ function renderMatrix(data) {
 
   let h = '<table class="sprint-tbl"><thead><tr>';
   h += '<th rowspan="2">Статья</th>';
+  h += '<th rowspan="2" class="col-total">Итого</th>';
+  h += '<th rowspan="2" class="col-pct">%</th>';
   if (nb) h += '<th colspan="' + nb + '">Безналичные</th>';
   if (nc) h += '<th colspan="' + nc + '">Наличные</th>';
-  h += '<th rowspan="2" class="col-total">Итого</th><th rowspan="2">%</th></tr><tr>';
-  wallets.forEach(w => { h += '<th>' + escHtml(w.name) + '</th>'; });
+  h += '</tr><tr>';
+  wallets.forEach(w => { h += '<th class="col-wallet">' + escHtml(w.name) + '</th>'; });
   h += '</tr></thead><tbody>';
 
   groups.forEach(g => {
@@ -223,16 +227,18 @@ function renderMatrix(data) {
 
     h += '<tr class="' + (g.isIncome ? 'grp-income' : 'grp-expense') + '">';
     h += '<td>' + escHtml(g.name) + '</td>';
-    wallets.forEach(w => { h += '<td>' + cellHtml(g.subtotals[w.name]) + '</td>'; });
     h += '<td class="col-total">' + cellHtml(g.subtotalTotal) + '</td>';
-    h += '<td>' + pctHtml(g.subtotalTotal, totalIncome) + '</td></tr>';
+    h += '<td class="col-pct">' + pctHtml(g.subtotalTotal, totalIncome) + '</td>';
+    wallets.forEach(w => { h += '<td>' + cellHtml(g.subtotals[w.name]) + '</td>'; });
+    h += '</tr>';
 
     const arts = state.hideZeros ? nz : g.articles;
     arts.forEach(a => {
       h += '<tr class="art"><td>' + escHtml(a.name) + '</td>';
-      wallets.forEach(w => { h += '<td>' + cellHtml(a.byWallet[w.name]) + '</td>'; });
       h += '<td class="col-total">' + cellHtml(a.total) + '</td>';
-      h += '<td>' + pctHtml(a.total, totalIncome) + '</td></tr>';
+      h += '<td class="col-pct">' + pctHtml(a.total, totalIncome) + '</td>';
+      wallets.forEach(w => { h += '<td>' + cellHtml(a.byWallet[w.name]) + '</td>'; });
+      h += '</tr>';
     });
   });
 
