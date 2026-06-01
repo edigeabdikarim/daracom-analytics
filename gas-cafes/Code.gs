@@ -1,4 +1,4 @@
-/**
+﻿/**
  * ДДС кофеен — GAS Web App.
  * Запрос: ?cafe=terrenkur|dostyk&month=N (N=1..12).
  * Отдаёт сырые данные: строки месяца + справочники статей и кошельков.
@@ -31,6 +31,7 @@ function json(obj) {
 function parseNum(v) {
   if (v === null || v === undefined || v === '') return 0;
   if (typeof v === 'number') return v;
+  // В классе ниже намеренно: \s, обычный пробел, U+00A0 (NBSP), U+202F (NNBSP), ₸ — не "чистить".
   const s = String(v).replace(/[\s   ₸]+/g, '').replace(',', '.');
   const n = parseFloat(s);
   return isNaN(n) ? 0 : n;
@@ -49,7 +50,7 @@ function readWallets(ss) {
   let started = false;
   for (let i = 0; i < data.length; i++) {
     const c0 = String(data[i][0]).trim();
-    if (!started) { if (c0 === 'Кошелек') started = true; continue; }
+    if (!started) { if (c0.replace(/ё/g, 'е') === 'Кошелек') started = true; continue; }
     if (!c0) continue;
     wallets.push({ name: c0, type: walletType(c0) });
   }
@@ -88,7 +89,7 @@ function readRows(ss, month) {
     if (msc !== month) continue;
     const amount = parseNum(r[4]);
     const article = String(r[11]).trim();
-    if (amount === 0 && !article) continue;
+    if (amount === 0 && !String(r[3]).trim() && !article) continue;
     rows.push({
       wallet: String(r[7]).trim(),
       article: article,
