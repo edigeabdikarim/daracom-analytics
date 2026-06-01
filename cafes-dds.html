@@ -84,11 +84,12 @@ let state = {
   month: new Date().getMonth() + 1,
   hideZeros: true
 };
+let lastData = null;
 
 // ── Форматирование ──
 function fmt(n) {
   const r = Math.round(n);
-  return r.toLocaleString('ru-RU').replace(/ | /g, ' ');
+  return r.toLocaleString('ru-RU').replace(/\u00A0|\u202F/g, ' ');
 }
 function escHtml(s) {
   return String(s).replace(/[&<>"]/g, c =>
@@ -111,6 +112,7 @@ async function loadData(cafe, month, force) {
   }
   const url = GAS_URL + '?cafe=' + encodeURIComponent(cafe) + '&month=' + month;
   const resp = await fetch(url, { method: 'GET', redirect: 'follow' });
+  if (!resp.ok) throw new Error('HTTP ' + resp.status);
   const j = await resp.json();
   if (!j.ok) throw new Error(j.error || 'Ошибка GAS');
   try { localStorage.setItem(key, JSON.stringify({ ts: Date.now(), data: j.data })); } catch (e) {}
@@ -194,6 +196,7 @@ function pctHtml(v, totalIncome) {
 }
 
 function renderMatrix(data) {
+  lastData = data;
   const { wallets, groups, totalIncome } = buildMatrix(data);
   const box = document.getElementById('matrix');
 
@@ -246,7 +249,7 @@ async function refresh(force) {
   box.classList.add('hidden');
   document.getElementById('title').textContent =
     'ДДС · ' + (state.cafe === 'dostyk' ? 'Достык' : 'Терренкур') +
-    ' · ' + MONTH_NAMES[state.month - 1] + ' 2026';
+    ' · ' + MONTH_NAMES[state.month - 1] + ' ' + new Date().getFullYear();
   try {
     const data = await loadData(state.cafe, state.month, force);
     renderMatrix(data);
@@ -279,8 +282,7 @@ function init() {
 
   document.getElementById('hideZeros').addEventListener('change', e => {
     state.hideZeros = e.target.checked;
-    const raw = localStorage.getItem(cacheKey(state.cafe, state.month));
-    if (raw) { try { renderMatrix(JSON.parse(raw).data); } catch (err) { refresh(false); } }
+    if (lastData) renderMatrix(lastData); else refresh(false);
   });
 
   document.getElementById('refreshBtn').addEventListener('click', () => refresh(true));
