@@ -18,7 +18,9 @@
  * Запуск: вручную из меню Apps Script — функция AGRY_importAll().
  */
 
-const AGRY_SOURCE_ID = '1TdFM0GjLlZpZBMCAEYgS9NfRVjAeLJijb5J8puFy_QI';
+// Первоисточник сотрудников (читаем напрямую, доступ «Зритель»). Раньше шли через
+// ручную копию 1TdFM0…GjLlZpZBMCAEYgS9NfRVjAeLJijb5J8puFy_QI — она отставала на дни.
+const AGRY_SOURCE_ID = '1iIMAhM1spiPWJ7qkIpFXQEnGCwAwt1KG9woonClDoDI';
 const AGRY_TARGET_ID = '1cGXMzCKHLnitYMLgMABx2-c7ImVnb7p3XC2yL8ozvR4';
 const AGRY_TARGET_SHEET = 'Реестр 2026';
 const AGRY_NUM_COLS = 10;
