@@ -285,6 +285,46 @@ function AGRY_importAll() {
   return { parsedDays: parsedDays, skippedDays: skippedDays, rows: allRows.length };
 }
 
+// ============================================================================
+// АВТООБНОВЛЕНИЕ (ежедневный триггер)
+// ============================================================================
+
+/**
+ * Полное обновление подпроекта: реестр + DV-списки «Сверки» и «Дашборда».
+ * Вызывается вручную и по расписанию (см. AGRY_installDailyTrigger).
+ */
+function AGRY_refreshAll() {
+  AGRY_importAll();
+  AGRY_formatVerifySheet();
+  AGRY_formatDashboard();
+  Logger.log('AGRY_refreshAll: реестр + Сверка + Дашборд обновлены.');
+}
+
+/**
+ * Ставит ежедневный триггер на AGRY_refreshAll (раз в сутки, ~06:00 по
+ * таймзоне скрипта). Идемпотентна: сперва удаляет прежние триггеры этой
+ * функции, чтобы не плодить дубли. Запустить ОДИН РАЗ вручную.
+ */
+function AGRY_installDailyTrigger() {
+  ScriptApp.getProjectTriggers().forEach(function(t){
+    if (t.getHandlerFunction() === 'AGRY_refreshAll') ScriptApp.deleteTrigger(t);
+  });
+  ScriptApp.newTrigger('AGRY_refreshAll')
+    .timeBased().everyDays(1).atHour(6).create();
+  Logger.log('Триггер установлен: AGRY_refreshAll ежедневно ~06:00.');
+  return { ok: true };
+}
+
+/** Снимает автообновление (удаляет триггеры AGRY_refreshAll). */
+function AGRY_removeDailyTrigger() {
+  let n = 0;
+  ScriptApp.getProjectTriggers().forEach(function(t){
+    if (t.getHandlerFunction() === 'AGRY_refreshAll') { ScriptApp.deleteTrigger(t); n++; }
+  });
+  Logger.log('Удалено триггеров AGRY_refreshAll: ' + n);
+  return { removed: n };
+}
+
 /**
  * Форматирование листа «Сверка» (ширины колонок, жирный, фон, числовой формат, DV).
  * Формулы НЕ переписывает — они уже записаны через MCP с правильным разделителем `;`.
