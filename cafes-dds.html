@@ -29,29 +29,57 @@
   .hidden { display: none; }
 
   /* Матрица — печатный стиль sprint-tbl */
-  .sprint-tbl { width: 100%; border-collapse: collapse; font-size: 11px; border: 1px solid #111;
+  .sprint-tbl { width: 100%; border-collapse: collapse; font-size: 13px; border: 1px solid #111;
                 background: #fff; }
   .sprint-tbl th { background: #fff; color: #111; padding: 6px 8px; text-align: right;
                    font-weight: 700; white-space: nowrap; border: 1px solid #111; }
-  .sprint-tbl th:first-child { text-align: left; width: 220px; }
+  .sprint-tbl th:first-child { text-align: left; width: 280px; }
   .sprint-tbl th.col-wallet { width: 104px; white-space: normal; }
-  .sprint-tbl th.col-pct, .sprint-tbl td.col-pct { width: 54px; }
+  .sprint-tbl th.col-pct, .sprint-tbl td.col-pct { width: 64px; }
+  /* Закреплённая шапка при прокрутке страницы */
+  .sprint-tbl thead th { position: sticky; z-index: 2;
+                         box-shadow: inset 0 0 0 1px #111; }
+  .sprint-tbl thead tr:first-child th { top: 0; height: 30px; }
+  .sprint-tbl thead tr:nth-child(2) th { top: 30px; }
   .sprint-tbl td { padding: 5px 8px; text-align: right; white-space: nowrap;
                    border: 1px solid #D1D5DB; background: #fff; color: #111; }
   .sprint-tbl td:first-child { text-align: left; }
   .grp-income td { background: #ECFDF5; font-weight: 700; }
   .grp-expense td { background: #FEF2F2; font-weight: 700; }
   .art td:first-child { padding-left: 22px; color: #374151; }
-  .col-total { background: #ECFDF5 !important; font-weight: 700; }
+  .col-total { background: #ECFDF5 !important; font-weight: 700; width: 84px; }
   .sm-income { color: #059669; }
   .sm-expense { color: #DC2626; }
   .sm-zero { color: #D1D5DB; }
   .pct { color: #6B7280; }
 
+  /* Плашки итогов (как «Сводная (печать)» Daracom) */
+  .totals-bar { display: flex; border: 1px solid #111; border-radius: 6px; overflow: hidden;
+                margin-bottom: 14px; background: #fff; }
+  .total-cell { flex: 1; padding: 9px 14px; text-align: center; border-right: 1px solid #111; }
+  .total-cell:last-child { border-right: none; }
+  .total-label { font-size: 10px; color: #555; font-weight: 600; text-transform: uppercase;
+                 letter-spacing: .04em; margin-bottom: 3px; }
+  .total-value { font-size: 15px; font-weight: 700; }
+
+  /* Таблица некачественных записей */
+  .bad-wrap { margin-top: 24px; }
+  .bad-title { font-size: 14px; font-weight: 800; color: #B91C1C; margin-bottom: 4px; }
+  .bad-sub { font-size: 11px; color: #6B7280; margin-bottom: 8px; }
+  .bad-tbl { width: 100%; border-collapse: collapse; font-size: 12px;
+             border: 1px solid #B91C1C; background: #fff; }
+  .bad-tbl th { background: #FEF2F2; color: #7F1D1D; padding: 6px 8px; text-align: left;
+                font-weight: 700; border: 1px solid #FCA5A5; white-space: nowrap; }
+  .bad-tbl td { padding: 5px 8px; border: 1px solid #FCA5A5; color: #111; vertical-align: top; }
+  .bad-tbl td.num { text-align: right; white-space: nowrap; font-weight: 700; }
+  .bad-reason { color: #B91C1C; font-weight: 600; }
+  .bad-ok { margin-top: 24px; color: #059669; font-weight: 600; }
+
   @media print {
     body { background: #fff; padding: 0; }
     .controls { display: none; }
     h1 { font-size: 14px; }
+    .sprint-tbl thead th { position: static; box-shadow: none; }
   }
 </style>
 </head>
@@ -119,6 +147,21 @@ async function loadData(cafe, month, force) {
   if (!j.ok) throw new Error(j.error || 'Ошибка GAS');
   try { localStorage.setItem(key, JSON.stringify({ ts: Date.now(), data: j.data })); } catch (e) {}
   return j.data;
+}
+
+// ── Итоги CF (как calcKPI в Daracom) ──
+// Поступления = Σ(type==='Поступление'), Расходы = Σ|type==='Выбытие'|,
+// Чистый CF = Поступления − Расходы. Исключаем те же строки, что и матрица:
+// технические операции и переводы между счетами (section==='Операция').
+function calcKPI(rows) {
+  let incoming = 0, outgoing = 0;
+  rows.forEach(r => {
+    if (r.activity === 'Техническая операция') return;
+    if (r.section === 'Операция') return;
+    if (r.type === 'Поступление') incoming += r.amount;
+    else if (r.type === 'Выбытие') outgoing += Math.abs(r.amount);
+  });
+  return { incoming, outgoing, netCF: incoming - outgoing };
 }
 
 // ── Расчёт матрицы (вся математика здесь) ──
@@ -196,6 +239,67 @@ function pctHtml(v, totalIncome) {
   if (!totalIncome || Math.abs(v) < 0.01) return '<span class="sm-zero">—</span>';
   return '<span class="pct">' + (Math.abs(v) / totalIncome * 100).toFixed(1) + '%</span>';
 }
+function totalsBarHtml(rows) {
+  const k = calcKPI(rows);
+  const f = n => fmt(Math.abs(n)) + ' ₸';
+  const netCls = k.netCF >= 0 ? 'sm-income' : 'sm-expense';
+  return '<div class="totals-bar">' +
+    '<div class="total-cell"><div class="total-label">Итого поступлений</div>' +
+      '<div class="total-value sm-income">+' + f(k.incoming) + '</div></div>' +
+    '<div class="total-cell"><div class="total-label">Итого расходов</div>' +
+      '<div class="total-value sm-expense">−' + f(k.outgoing) + '</div></div>' +
+    '<div class="total-cell"><div class="total-label">Чистый CF (опер.)</div>' +
+      '<div class="total-value ' + netCls + '">' +
+        (k.netCF >= 0 ? '+' : '−') + f(k.netCF) + '</div></div>' +
+  '</div>';
+}
+
+// ── Детектор некачественных записей ──
+// Запись плоха, если у операции (сумма≠0) пусто хотя бы одно обязательное поле,
+// ИЛИ знак суммы не сходится с типом (Выбытие должно быть <0, Поступление >0).
+// Пустые поля Тип/Направл/Вид д-ти = формула VLOOKUP не сработала (нет статьи,
+// статья не из справочника, или формулу удалили).
+function detectBadRows(rows) {
+  const REQ = [['date','Дата'], ['wallet','Кошелёк'], ['bizDirection','Напр.бизнеса'],
+               ['article','Статья'], ['type','Тип'], ['section','Раздел'], ['activity','Вид д-ти']];
+  const empty = v => v === '' || v === null || v === undefined;
+  const bad = [];
+  rows.forEach(r => {
+    if (Math.abs(r.amount) < 0.01) return; // не операция (пустая строка)
+    const reasons = [];
+    const miss = REQ.filter(([k]) => empty(r[k])).map(([, l]) => l);
+    if (miss.length) reasons.push('нет: ' + miss.join(', '));
+    if (r.type === 'Выбытие' && r.amount > 0) reasons.push('Выбытие, но сумма «+» (забыт минус?)');
+    if (r.type === 'Поступление' && r.amount < 0) reasons.push('Поступление, но сумма «−»');
+    if (reasons.length) bad.push({ r, reasons });
+  });
+  return bad;
+}
+function badRowsHtml(rows) {
+  const bad = detectBadRows(rows);
+  if (!bad.length) return '<div class="bad-ok">✓ Некачественных записей не найдено</div>';
+  const sum = bad.reduce((s, b) => s + b.r.amount, 0);
+  let h = '<div class="bad-wrap">';
+  h += '<div class="bad-title">⚠️ Некачественные записи — ' + bad.length +
+       ' шт. на сумму ' + fmt(sum) + ' ₸</div>';
+  h += '<div class="bad-sub">Не заполнено обязательное поле или знак суммы не совпадает с типом. ' +
+       '№ — строка в листе «ДДС: месяц» для исправления.</div>';
+  h += '<table class="bad-tbl"><thead><tr>' +
+       '<th>№</th><th>Дата</th><th>Кошелёк</th><th>Комментарий</th>' +
+       '<th>Сумма</th><th>Что не так</th></tr></thead><tbody>';
+  bad.forEach(({ r, reasons }) => {
+    h += '<tr>' +
+      '<td>' + (r.sheetRow || '') + '</td>' +
+      '<td>' + escHtml(r.date || '—') + '</td>' +
+      '<td>' + escHtml(r.wallet || '—') + '</td>' +
+      '<td>' + escHtml(r.comment || r.contractor || '') + '</td>' +
+      '<td class="num">' + fmt(r.amount) + '</td>' +
+      '<td class="bad-reason">' + escHtml(reasons.join('; ')) + '</td>' +
+    '</tr>';
+  });
+  h += '</tbody></table></div>';
+  return h;
+}
 
 function renderMatrix(data) {
   lastData = data;
@@ -211,7 +315,8 @@ function renderMatrix(data) {
   const nb = wallets.filter(w => w.type === 'безнал').length;
   const nc = wallets.length - nb;
 
-  let h = '<table class="sprint-tbl"><thead><tr>';
+  let h = totalsBarHtml(data.rows);
+  h += '<table class="sprint-tbl"><thead><tr>';
   h += '<th rowspan="2">Статья</th>';
   h += '<th rowspan="2" class="col-total">Итого</th>';
   h += '<th rowspan="2" class="col-pct">%</th>';
@@ -243,6 +348,7 @@ function renderMatrix(data) {
   });
 
   h += '</tbody></table>';
+  h += badRowsHtml(data.rows);
   box.innerHTML = h;
 }
 

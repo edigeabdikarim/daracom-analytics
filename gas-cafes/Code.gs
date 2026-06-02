@@ -41,6 +41,12 @@ function walletType(name) {
   return /б\/н/i.test(name) ? 'безнал' : 'нал';
 }
 
+// Дата из ячейки → строка dd.MM.yyyy (учёт таймзоны таблицы, чтобы не "съезжала").
+function fmtDate(v, tz) {
+  if (v instanceof Date) return Utilities.formatDate(v, tz, 'dd.MM.yyyy');
+  return String(v == null ? '' : v).trim();
+}
+
 // Кошельки из «ДДС: настройки (для ввода сальдо)» в порядке листа.
 function readWallets(ss) {
   const sh = ss.getSheetByName('ДДС: настройки (для ввода сальдо)');
@@ -73,8 +79,8 @@ function readArticles(ss) {
   return articles;
 }
 
-// Строки «ДДС: месяц» за указанный месяц.
-function readRows(ss, month) {
+// Строки «ДДС: месяц» за указанный месяц. Отдаём все колонки A:O.
+function readRows(ss, month, tz) {
   const sh = ss.getSheetByName('ДДС: месяц');
   if (!sh) throw new Error('Лист "ДДС: месяц" не найден');
   const data = sh.getDataRange().getValues();
@@ -91,12 +97,23 @@ function readRows(ss, month) {
     const article = String(r[11]).trim();
     if (amount === 0 && !String(r[3]).trim() && !article) continue;
     rows.push({
-      wallet: String(r[7]).trim(),
-      article: article,
-      amount: amount,
-      type: String(r[12]).trim(),     // Поступление / Выбытие
-      section: String(r[13]).trim(),  // Направл (раздел)
-      activity: String(r[14]).trim()  // Вид деятельности
+      // Колонки A..O в исходном порядке листа:
+      monthLabel:   String(r[0]).trim(),   // A  Месяц
+      year:         r[1],                   // B  Год
+      mscNum:       msc,                    // C  Мсц (цифрой)
+      date:         fmtDate(r[3], tz),      // D  Дата
+      amount:       amount,                 // E  Сумма, тнг (знаковая)
+      amountCur:    parseNum(r[5]),         // F  Сумма, в валюте
+      currency:     String(r[6]).trim(),    // G  Валюта
+      wallet:       String(r[7]).trim(),    // H  Кошелек
+      bizDirection: String(r[8]).trim(),    // I  Направление бизнеса
+      contractor:   String(r[9]).trim(),    // J  Контрагент
+      comment:      String(r[10]).trim(),   // K  Комментарий
+      article:      article,                // L  Статья
+      type:         String(r[12]).trim(),   // M  Платеж/поступл (Поступление/Выбытие)
+      section:      String(r[13]).trim(),   // N  Направл (раздел)
+      activity:     String(r[14]).trim(),   // O  Вид деятельности
+      sheetRow:     i + 1                   // № строки в листе (для сверки)
     });
   }
   return rows;
@@ -104,12 +121,13 @@ function readRows(ss, month) {
 
 function readCafe(cafe, month) {
   const ss = SpreadsheetApp.openById(CAFES[cafe].id);
+  const tz = ss.getSpreadsheetTimeZone();
   return {
     cafe: cafe,
     cafeName: CAFES[cafe].name,
     month: month,
     wallets: readWallets(ss),
     articles: readArticles(ss),
-    rows: readRows(ss, month)
+    rows: readRows(ss, month, tz)
   };
 }
