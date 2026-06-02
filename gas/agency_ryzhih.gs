@@ -1021,3 +1021,103 @@ function AGRY_test_periodLists() {
   }
   Logger.log('Месяцы: ' + JSON.stringify(r.months));
 }
+
+/** Номер колонки (1-based) → буква A1 (1→A, 27→AA). */
+function AGRY_colA1_(c) {
+  let s = '';
+  while (c > 0) { const m = (c - 1) % 26; s = String.fromCharCode(65 + m) + s; c = Math.floor((c - 1) / 26); }
+  return s;
+}
+
+/**
+ * Оформление листа «Выручка мастеров» — запускать вручную ОДИН РАЗ
+ * после построения формул (или после изменения раскладки).
+ *
+ * Раскладка: A=дата; слот k (k=1..15) = 4 колонки начиная с col 2+(k-1)*4
+ *   (Выручка, Расход, ЗП, %). Шапка мастера — row2, подписи — row3,
+ *   дни — row4:34, Итого — row35, «⚠ Неопознанные» — B37.
+ *   Служебные колонки BK:BP скрыты.
+ *
+ * Делает: выпадающий месяц на B1, заморозку, форматы чисел/%, жирные
+ * шапки/итого, ширины, скрытие служебного, подсветку «есть выручка — нет ЗП».
+ */
+function AGRY_MR_format() {
+  const ss = SpreadsheetApp.openById(AGRY_TARGET_ID);
+  const sh = ss.getSheetByName('Выручка мастеров');
+  if (!sh) throw new Error('Лист «Выручка мастеров» не найден');
+
+  const SLOTS = 15;
+  const firstCol = 2;                       // B
+  const lastCol = firstCol + SLOTS * 4 - 1; // 61 = BI
+
+  // 1. Заголовок и шапка
+  sh.getRange('A1').setFontWeight('bold').setFontSize(16)
+    .setBackground('#1c4587').setFontColor('#ffffff').setVerticalAlignment('middle');
+  sh.setRowHeight(1, 36);
+  sh.getRange('B1').setFontWeight('bold').setFontSize(12)
+    .setBackground('#fff3e0').setHorizontalAlignment('center');
+  sh.getRange('G1').setFontStyle('italic').setFontColor('#666666');
+  sh.getRange('H1').setFontWeight('bold').setFontColor('#b71c1c');
+
+  // 2. Выпадающий список месяца на B1 (из служебного BP)
+  const months = sh.getRange('BP1:BP20').getValues().flat().filter(String);
+  if (months.length) {
+    const rule = SpreadsheetApp.newDataValidation()
+      .requireValueInList(months, true).setAllowInvalid(true).build();
+    sh.getRange('B1').setDataValidation(rule);
+  }
+
+  // 3. Заморозка
+  sh.setFrozenRows(3);
+  sh.setFrozenColumns(1);
+
+  // 4. Числовые форматы: всё #,##0 (rows 4:35), затем %-колонки → 0%
+  sh.getRange(4, firstCol, 32, SLOTS * 4).setNumberFormat('#,##0');
+  for (let k = 0; k < SLOTS; k++) {
+    const pct = firstCol + k * 4 + 3;
+    sh.getRange(4, pct, 32, 1).setNumberFormat('0%');
+  }
+
+  // 5. Шапки (имена/подписи) и Итого — жирные
+  sh.getRange(2, firstCol, 1, SLOTS * 4).setFontWeight('bold')
+    .setHorizontalAlignment('center').setBackground('#e3f2fd');
+  sh.getRange(3, firstCol, 1, SLOTS * 4).setFontWeight('bold')
+    .setHorizontalAlignment('center').setBackground('#f3f3f3').setFontSize(9);
+  sh.getRange(35, 1, 1, lastCol).setFontWeight('bold').setBackground('#fff8e1');
+  sh.getRange('A3').setFontWeight('bold').setBackground('#f3f3f3');
+
+  // 6. Дата-колонка и неопознанные
+  sh.getRange('A4:A34').setNumberFormat('dd.mm.yyyy');
+  sh.getRange('A37').setFontWeight('bold').setFontColor('#b71c1c');
+  sh.getRange('B37').setFontColor('#b71c1c');
+
+  // 7. Ширины колонок
+  sh.setColumnWidth(1, 78);
+  for (let k = 0; k < SLOTS; k++) {
+    const vyr = firstCol + k * 4;
+    sh.setColumnWidth(vyr, 80);
+    sh.setColumnWidth(vyr + 1, 64);
+    sh.setColumnWidth(vyr + 2, 80);
+    sh.setColumnWidth(vyr + 3, 48);
+  }
+
+  // 8. Скрыть служебные колонки BK:BP (63..68)
+  sh.hideColumns(63, 6);
+
+  // 9. Условное форматирование — жёлтый: есть выручка, но нет ЗП
+  const rules = [];
+  for (let k = 0; k < SLOTS; k++) {
+    const vyr = firstCol + k * 4;
+    const zp = vyr + 2;
+    const zpL = AGRY_colA1_(zp);
+    const vyrL = AGRY_colA1_(vyr);
+    const range = sh.getRange(4, zp, 31, 1); // ЗП rows 4:34
+    const formula = '=AND(' + zpL + '4="";' + vyrL + '4>0)';
+    rules.push(SpreadsheetApp.newConditionalFormatRule()
+      .whenFormulaSatisfied(formula).setBackground('#fff9c4')
+      .setRanges([range]).build());
+  }
+  sh.setConditionalFormatRules(rules);
+
+  SpreadsheetApp.flush();
+}
