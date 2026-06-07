@@ -2268,7 +2268,7 @@ function renderSummaryPrint() {
     const isIncome  = g.isIncome === true;
     const isExpense = g.isIncome === false;
     const tbodyClass = isIncome ? 'sprint-income-body' : (isExpense ? 'sprint-expense-body' : 'sprint-neutral-body');
-    const tbodyStyle = isExpense ? ' style="break-inside:avoid;page-break-inside:avoid"' : '';
+    const tbodyStyle = ' style="break-inside:avoid;page-break-inside:avoid"';
     html += `<tbody class="${tbodyClass}"${tbodyStyle}>`;
 
     // Строка заголовка группы
