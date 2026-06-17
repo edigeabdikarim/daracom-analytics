@@ -24,7 +24,8 @@
   --ff-mono:'IBM Plex Mono',ui-monospace,monospace;
 }
 *{box-sizing:border-box}
-body{margin:0; font-family:var(--ff-body); color:var(--text); background:var(--ink); line-height:1.55; -webkit-font-smoothing:antialiased; height:100dvh; overflow:hidden; overscroll-behavior:none;}
+body{margin:0; font-family:var(--ff-body); color:var(--text); background:var(--ink); line-height:1.55; -webkit-font-smoothing:antialiased; height:100dvh; overflow:hidden; overscroll-behavior:none; animation:pagein .5s ease both;}
+@keyframes pagein{from{opacity:0} to{opacity:1}}
 h1,h2,h3,h4{font-family:var(--ff-display); margin:0 0 .5em; line-height:1.1; letter-spacing:-.02em;}
 a{color:var(--esil-deep)}
 .mono{font-family:var(--ff-mono)}
@@ -45,7 +46,7 @@ a{color:var(--esil-deep)}
 
 /* ===== deck / slides ===== */
 .deck{position:fixed; top:var(--bar); left:0; width:100vw; height:calc(100dvh - var(--bar)); overflow:hidden; background:var(--paper);}
-.track{display:flex; flex-wrap:nowrap; width:max-content; height:100%; transition:transform .45s cubic-bezier(.4,0,.2,1); will-change:transform;}
+.track{display:flex; flex-wrap:nowrap; width:max-content; height:100%; transition:transform .5s cubic-bezier(.65,0,.35,1); will-change:transform;}
 .slide{flex:0 0 100vw; width:100vw; height:100%; overflow-y:auto; overflow-x:hidden; -webkit-overflow-scrolling:touch; overscroll-behavior-y:contain; padding:44px 22px 96px;}
 .slide__inner{max-width:var(--maxw); margin:0 auto;}
 .screen--dark{background:var(--ink); color:#e8eef4;}
@@ -207,10 +208,11 @@ th{font-family:var(--ff-mono); font-size:11px; letter-spacing:.06em; text-transf
 .src-list .t{color:#cfdce8; display:block}
 .disc{margin-top:24px; padding-top:18px; border-top:1px solid rgba(255,255,255,.1); font-size:12px; color:#8aa0b3}
 
-/* reveal */
-.reveal{opacity:0; transform:translateY(16px); transition:opacity .6s ease, transform .6s ease}
-.slide.is-active .reveal{opacity:1; transform:none}
-@media(prefers-reduced-motion:reduce){.reveal{opacity:1; transform:none; transition:none} .bld span{animation:none; opacity:.5}}
+/* подход «чистый слайд»: контент статичен — слайд едет целиком, блоки не гаснут
+   и не «выпрыгивают». Раньше .reveal стартовали opacity:0/translateY и проявлялись
+   по .is-active, из-за чего въезжающий слайд был пустым, а уезжающий таял на ходу. */
+.reveal{opacity:1; transform:none}
+@media(prefers-reduced-motion:reduce){.bld span{animation:none; opacity:.5} body{animation:none}}
 :focus-visible{outline:2px solid var(--gold); outline-offset:2px}
 @page{size:A4 landscape; margin:11mm}
 @media print{
