@@ -1,0 +1,863 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Поиск коммерческого помещения · Астана 2026</title>
+<meta name="description" content="Аналитика рынка коммерческой недвижимости Астаны: рынок, генплан-2035, застройщики левого берега, интерактивная карта сдачи объектов и скоринг районов под стрит-ретейл под аренду.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js"></script>
+<style>
+:root{
+  --ink:#0E1B2A; --ink-2:#13283d; --ink-soft:#1b3650;
+  --esil:#1F6FB2; --esil-bright:#38A3D1; --esil-deep:#155a91;
+  --gold:#E0A82E; --gold-soft:#f0c860;
+  --paper:#F3EFE6; --paper-2:#FBFAF6; --line:#DCD4C3; --line-strong:#CABFA6;
+  --muted:#5C6B7A; --muted-2:#8294a4; --text:#19222c;
+  --green:#2E8B57; --coral:#D8624A; --violet:#7C6BD6; --cyan:#1FA9C2;
+  --maxw:1180px;
+  --r:14px;
+  --ff-display:'Manrope',system-ui,sans-serif;
+  --ff-body:'Inter',system-ui,sans-serif;
+  --ff-mono:'IBM Plex Mono',ui-monospace,monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; font-family:var(--ff-body); color:var(--text);
+  background:var(--paper); line-height:1.55; -webkit-font-smoothing:antialiased;
+}
+h1,h2,h3,h4{font-family:var(--ff-display); margin:0 0 .5em; line-height:1.08; letter-spacing:-.02em;}
+a{color:var(--esil-deep)}
+.mono{font-family:var(--ff-mono)}
+.eyebrow{font-family:var(--ff-mono); font-size:12px; letter-spacing:.18em; text-transform:uppercase; color:var(--muted); margin:0 0 14px;}
+
+/* ---------- nav ---------- */
+.topbar{position:sticky; top:0; z-index:50; background:rgba(14,27,42,.92);
+  backdrop-filter:blur(8px); border-bottom:1px solid rgba(255,255,255,.08);}
+.topbar__inner{max-width:var(--maxw); margin:0 auto; display:flex; align-items:center; gap:18px;
+  padding:10px 20px;}
+.brand{font-family:var(--ff-mono); font-size:12.5px; color:#cfe0ee; letter-spacing:.04em; white-space:nowrap; display:flex; gap:8px; align-items:center;}
+.brand b{color:#fff; font-weight:600}
+.brand .dot{width:8px;height:8px;border-radius:50%;background:var(--gold);box-shadow:0 0 8px var(--gold)}
+.nav{display:flex; gap:2px; overflow-x:auto; scrollbar-width:none; margin-left:auto;}
+.nav::-webkit-scrollbar{display:none}
+.nav a{font-family:var(--ff-mono); font-size:11.5px; letter-spacing:.04em; color:#9fb4c6; text-decoration:none;
+  padding:6px 9px; border-radius:8px; white-space:nowrap; transition:.18s;}
+.nav a:hover{color:#fff; background:rgba(255,255,255,.07)}
+.nav a.active{color:var(--ink); background:var(--gold); font-weight:600}
+
+/* ---------- layout ---------- */
+.screen{padding:84px 20px;}
+.screen__inner{max-width:var(--maxw); margin:0 auto;}
+.screen--dark{background:var(--ink); color:#e8eef4;}
+.screen--dark h1,.screen--dark h2,.screen--dark h3{color:#fff}
+.screen--dark .eyebrow{color:var(--gold-soft)}
+.screen--paper{background:var(--paper)}
+.screen--alt{background:linear-gradient(180deg,#efe9dc,#f3efe6)}
+.lead{font-size:clamp(17px,1.9vw,20px); color:var(--muted); max-width:62ch;}
+.screen--dark .lead{color:#a9bdcf}
+h2.sec{font-size:clamp(28px,4vw,44px); margin-bottom:.3em}
+.note{font-size:13px; color:var(--muted)}
+.src-tag{font-family:var(--ff-mono); font-size:11px; color:var(--muted-2);}
+.src-tag a{color:var(--muted)}
+
+/* ---------- hero ---------- */
+.hero{min-height:92vh; display:flex; align-items:center; position:relative; overflow:hidden;
+  background:radial-gradient(120% 90% at 80% 0%, #16304a 0%, var(--ink) 55%);}
+.hero__inner{max-width:var(--maxw); margin:0 auto; padding:90px 20px; position:relative; z-index:3; width:100%;}
+.hero h1{font-size:clamp(36px,6.4vw,82px); font-weight:800; color:#fff; max-width:16ch;}
+.hero h1 .hl{color:var(--gold)}
+.hero .lead{margin-top:22px; max-width:60ch; color:#bcd0e2}
+.coords{font-family:var(--ff-mono); font-size:12px; color:var(--esil-bright); letter-spacing:.1em; margin-bottom:18px}
+.chips{display:flex; flex-wrap:wrap; gap:10px; margin-top:30px}
+.chip{font-family:var(--ff-mono); font-size:12px; letter-spacing:.03em; padding:8px 13px; border-radius:999px;
+  border:1px solid rgba(255,255,255,.18); color:#d4e2ee; background:rgba(255,255,255,.04)}
+.chip b{color:var(--gold-soft); font-weight:600}
+.thesis{margin-top:34px; padding:16px 20px; border-left:3px solid var(--gold);
+  background:rgba(224,168,46,.08); border-radius:0 10px 10px 0; max-width:60ch; color:#e6eef5; font-size:15.5px}
+.hero__cta{display:flex; gap:12px; flex-wrap:wrap; margin-top:34px}
+.btn{font-family:var(--ff-mono); font-size:13px; letter-spacing:.03em; text-decoration:none; cursor:pointer;
+  padding:12px 18px; border-radius:10px; border:1px solid transparent; transition:.18s; display:inline-flex; gap:8px; align-items:center}
+.btn--gold{background:var(--gold); color:var(--ink); font-weight:600}
+.btn--gold:hover{background:var(--gold-soft)}
+.btn--ghost{border-color:rgba(255,255,255,.25); color:#dce7f0}
+.btn--ghost:hover{background:rgba(255,255,255,.08)}
+/* skyline */
+.skyline{position:absolute; left:0; right:0; bottom:0; height:230px; z-index:1; opacity:.9;
+  display:flex; align-items:flex-end; gap:6px; padding:0 4vw; pointer-events:none;}
+.bld{flex:1; background:linear-gradient(180deg,#1d3a57,#102537); border-radius:3px 3px 0 0; position:relative; opacity:.55}
+.bld span{position:absolute; width:5px; height:5px; background:var(--gold); border-radius:1px; opacity:0;
+  animation:win 6s ease-in-out infinite}
+@keyframes win{0%,100%{opacity:0} 50%{opacity:.9}}
+.hero__grid{position:absolute; inset:0; z-index:0; opacity:.10;
+  background-image:linear-gradient(rgba(255,255,255,.5) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.5) 1px,transparent 1px);
+  background-size:46px 46px; mask-image:radial-gradient(80% 70% at 70% 10%,#000,transparent 75%)}
+
+/* ---------- cards / grids ---------- */
+.grid{display:grid; gap:18px}
+.kpis{grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); margin-top:34px}
+.kpi{background:var(--paper-2); border:1px solid var(--line); border-radius:var(--r); padding:20px;}
+.screen--dark .kpi{background:rgba(255,255,255,.04); border-color:rgba(255,255,255,.1)}
+.kpi__val{font-family:var(--ff-display); font-weight:800; font-size:clamp(26px,3.4vw,38px); letter-spacing:-.02em; color:var(--ink)}
+.screen--dark .kpi__val{color:#fff}
+.kpi__val .u{font-size:.5em; font-weight:600; color:var(--muted); margin-left:4px}
+.kpi__lab{font-size:13px; color:var(--muted); margin-top:6px}
+.kpi--gold{border-top:3px solid var(--gold)}
+.kpi--esil{border-top:3px solid var(--esil)}
+.cards{grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); margin-top:30px}
+.card{background:var(--paper-2); border:1px solid var(--line); border-radius:var(--r); padding:22px; transition:.18s}
+.card:hover{box-shadow:0 8px 30px rgba(14,27,42,.08); transform:translateY(-2px)}
+.card h3{font-size:20px}
+.card .rank{font-family:var(--ff-mono); font-size:12px; color:var(--gold); font-weight:600}
+.two-col{display:grid; grid-template-columns:1.1fr .9fr; gap:36px; align-items:start}
+@media(max-width:820px){.two-col{grid-template-columns:1fr}}
+.chart{width:100%; height:340px}
+.panel{background:var(--paper-2); border:1px solid var(--line); border-radius:var(--r); padding:18px}
+.panel h3{font-size:16px; margin-bottom:4px}
+
+/* tables */
+.tbl-wrap{overflow-x:auto; margin-top:24px; border:1px solid var(--line); border-radius:var(--r)}
+table{border-collapse:collapse; width:100%; font-size:14px; background:var(--paper-2)}
+th,td{padding:11px 13px; text-align:left; border-bottom:1px solid var(--line); vertical-align:top}
+th{font-family:var(--ff-mono); font-size:11px; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); background:#efeada; position:sticky; top:0}
+tbody tr:hover{background:#f6f2e8}
+tr.soon td{background:rgba(224,168,46,.10)}
+tr.soon:hover td{background:rgba(224,168,46,.16)}
+.badge{font-family:var(--ff-mono); font-size:10.5px; padding:2px 7px; border-radius:6px; white-space:nowrap; font-weight:500}
+.b-confirmed{background:#dff1e6; color:#1d6b40}
+.b-announced{background:#dcebf7; color:#155a91}
+.b-forecast{background:#f7eccf; color:#9a7414}
+.b-forsale{background:#dff1e6; color:#1d6b40}
+.b-planned{background:#f7eccf; color:#9a7414}
+.b-unknown{background:#e9e4d8; color:#6a7480}
+.lk{font-family:var(--ff-mono); font-size:12px; text-decoration:none; color:var(--esil-deep); white-space:nowrap}
+.lk:hover{text-decoration:underline}
+.lk--off{color:var(--muted-2); cursor:default}
+.muted{color:var(--muted-2)}
+
+/* lots callout */
+.lots{margin-top:26px; border:1px dashed var(--gold); border-radius:var(--r); padding:20px; background:rgba(224,168,46,.06)}
+.lots h3{font-size:17px}
+.lots ul{margin:10px 0 0; padding-left:18px} .lots li{margin:6px 0; font-size:14px}
+
+/* ---------- interactive map ---------- */
+.map-shell{margin-top:26px}
+.map-controls{display:flex; flex-wrap:wrap; gap:18px; align-items:center; margin-bottom:18px;
+  background:rgba(255,255,255,.04); border:1px solid rgba(255,255,255,.1); border-radius:var(--r); padding:16px 18px}
+.slider-box{flex:1 1 380px; min-width:280px}
+.slider-head{display:flex; justify-content:space-between; align-items:baseline; margin-bottom:8px}
+.slider-head .m{font-family:var(--ff-mono); font-size:22px; color:var(--gold); font-weight:600}
+.slider-head .cnt{font-family:var(--ff-mono); font-size:12px; color:#9fb4c6}
+.track{position:relative}
+.track .window{position:absolute; top:50%; transform:translateY(-50%); height:10px; border-radius:6px;
+  background:rgba(224,168,46,.25); border:1px solid rgba(224,168,46,.5); pointer-events:none; z-index:0}
+input[type=range]{-webkit-appearance:none; appearance:none; width:100%; height:10px; border-radius:6px;
+  background:rgba(255,255,255,.12); position:relative; z-index:1; cursor:pointer}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none; width:22px; height:22px; border-radius:50%;
+  background:var(--gold); border:3px solid var(--ink); box-shadow:0 0 0 1px var(--gold)}
+input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;background:var(--gold);border:3px solid var(--ink)}
+.win-note{font-family:var(--ff-mono); font-size:10.5px; color:var(--gold-soft); margin-top:6px; letter-spacing:.04em}
+.play{font-family:var(--ff-mono); font-size:13px; background:rgba(255,255,255,.08); color:#fff; border:1px solid rgba(255,255,255,.2);
+  border-radius:9px; padding:9px 14px; cursor:pointer}
+.play:hover{background:rgba(255,255,255,.15)}
+.filters{display:flex; flex-wrap:wrap; gap:8px}
+.filt{font-family:var(--ff-mono); font-size:11.5px; color:#cdd ae8; display:inline-flex; gap:6px; align-items:center;
+  padding:6px 11px; border-radius:999px; border:1px solid rgba(255,255,255,.18); cursor:pointer; user-select:none; transition:.15s}
+.filt:hover{background:rgba(255,255,255,.08)}
+.filt input{accent-color:var(--gold)}
+.filt .sw{width:10px;height:10px;border-radius:50%}
+.map-wrap{position:relative; display:grid; grid-template-columns:1fr 320px; gap:16px}
+@media(max-width:880px){.map-wrap{grid-template-columns:1fr}}
+.map-stage{background:linear-gradient(180deg,#0a1622,#0e1d2e); border:1px solid rgba(255,255,255,.1);
+  border-radius:var(--r); overflow:hidden; position:relative}
+#cityMap{width:100%; height:auto; display:block}
+.zone-bg{opacity:.5}
+.zone-lab{font-family:var(--ff-mono); font-size:13px; fill:#7d93a8; letter-spacing:.04em; text-transform:uppercase}
+.zone-lab--gold{fill:var(--gold-soft)}
+.river{fill:#163a52; opacity:.55}
+.river-lab{font-family:var(--ff-mono); font-size:12px; fill:#4f7795}
+.lrt-line{fill:none; stroke:var(--cyan); stroke-width:2.2; stroke-dasharray:1 6; stroke-linecap:round; opacity:.7}
+.obj{cursor:pointer; transition:opacity .35s, transform .2s}
+.obj circle{transition:fill .35s, opacity .35s, filter .35s}
+.obj .core{stroke-width:1.5}
+.obj.pending .core{fill:transparent; opacity:.4}
+.obj.pending.forecast .core{stroke-dasharray:2 2}
+.obj.delivered .core{filter:drop-shadow(0 0 5px currentColor)}
+.obj.hidden{display:none}
+.obj:hover{transform:scale(1.35)}
+.obj.sel circle.ring{opacity:1}
+.obj circle.ring{fill:none; stroke:#fff; stroke-width:1.5; opacity:0; transition:.2s}
+.legend{display:flex; flex-wrap:wrap; gap:14px; margin-top:14px; font-family:var(--ff-mono); font-size:11.5px; color:#9fb4c6}
+.legend .it{display:flex; gap:6px; align-items:center}
+.legend .sw{width:11px;height:11px;border-radius:50%}
+.legend .sep{width:1px; background:rgba(255,255,255,.15)}
+/* object card */
+.objcard{background:rgba(255,255,255,.05); border:1px solid rgba(255,255,255,.12); border-radius:var(--r);
+  padding:18px; align-self:start; position:sticky; top:74px; min-height:200px}
+.objcard.empty{display:flex; align-items:center; justify-content:center; text-align:center; color:#7d93a8; font-family:var(--ff-mono); font-size:12.5px}
+.objcard h4{font-size:18px; color:#fff; margin-bottom:4px}
+.objcard .meta{font-family:var(--ff-mono); font-size:11.5px; color:#9fb4c6; margin-bottom:12px}
+.objcard .row{font-size:13px; margin:7px 0; color:#cfdce8}
+.objcard .row b{color:#fff}
+.objcard .acts{display:flex; flex-wrap:wrap; gap:8px; margin-top:14px}
+.objcard .acts a{font-family:var(--ff-mono); font-size:11.5px; text-decoration:none; padding:7px 11px; border-radius:8px;
+  background:var(--esil); color:#fff; transition:.15s}
+.objcard .acts a:hover{background:var(--esil-bright)}
+.objcard .acts a.off{background:rgba(255,255,255,.08); color:#7d93a8; pointer-events:none}
+.objcard .src{margin-top:12px; font-family:var(--ff-mono); font-size:10.5px; color:#6f879c}
+
+/* scoring */
+.score-row{display:grid; grid-template-columns:230px 1fr 56px; gap:14px; align-items:center; padding:10px 0; border-bottom:1px solid var(--line)}
+.score-row .nm{font-weight:600; font-size:14.5px}
+.score-row .nm small{display:block; font-family:var(--ff-mono); font-size:11px; color:var(--muted); font-weight:400}
+.bar{height:14px; border-radius:7px; background:linear-gradient(90deg,var(--esil),var(--gold)); }
+.bar-track{background:#e7e0d0; border-radius:7px; overflow:hidden}
+.score-row .tot{font-family:var(--ff-mono); font-weight:600; font-size:18px; text-align:right}
+.score-row.top .nm{color:var(--esil-deep)}
+.score-row.top .tot{color:var(--gold); }
+@media(max-width:640px){.score-row{grid-template-columns:1fr 50px; } .score-row .barwrap{grid-column:1/-1}}
+.crit-legend{display:flex; flex-wrap:wrap; gap:10px; margin-top:18px; font-family:var(--ff-mono); font-size:11px; color:var(--muted)}
+.crit-legend span{background:#efeada; padding:4px 9px; border-radius:6px}
+
+/* conclusions */
+.top3{grid-template-columns:repeat(auto-fit,minmax(270px,1fr))}
+.top3 .card{border-top:3px solid var(--esil)}
+.top3 .card.win{border-top-color:var(--gold)}
+.checklist{margin-top:30px; background:var(--ink); color:#dbe6f0; border-radius:var(--r); padding:26px}
+.checklist h3{color:#fff}
+.checklist ul{list-style:none; padding:0; margin:14px 0 0; display:grid; grid-template-columns:1fr 1fr; gap:10px 26px}
+@media(max-width:680px){.checklist ul{grid-template-columns:1fr}}
+.checklist li{padding-left:26px; position:relative; font-size:14px}
+.checklist li::before{content:"✓"; position:absolute; left:0; color:var(--gold); font-family:var(--ff-mono)}
+
+/* footer */
+.foot{background:#0a1521; color:#9fb4c6; padding:60px 20px 40px}
+.foot__inner{max-width:var(--maxw); margin:0 auto}
+.foot h3{color:#fff; font-size:18px}
+.src-list{columns:2; column-gap:40px; margin-top:18px; font-size:12.5px}
+@media(max-width:680px){.src-list{columns:1}}
+.src-list .s{break-inside:avoid; margin-bottom:12px}
+.src-list a{color:var(--esil-bright); word-break:break-all; font-family:var(--ff-mono); font-size:11px}
+.src-list .t{color:#cfdce8; display:block}
+.disc{margin-top:30px; padding-top:20px; border-top:1px solid rgba(255,255,255,.1); font-size:12px; color:#6f879c}
+
+/* reveal */
+.reveal{opacity:0; transform:translateY(22px); transition:opacity .7s ease, transform .7s ease}
+.reveal.in{opacity:1; transform:none}
+@media(prefers-reduced-motion:reduce){
+  .reveal{opacity:1; transform:none; transition:none}
+  .bld span{animation:none; opacity:.5}
+  html{scroll-behavior:auto}
+}
+:focus-visible{outline:2px solid var(--gold); outline-offset:2px}
+@media print{.topbar,.hero__cta,.play{display:none} .screen{padding:30px 0} body{background:#fff}}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar__inner">
+    <div class="brand"><span class="dot"></span><b>АСТАНА</b>·коммерция·2026</div>
+    <nav class="nav" id="nav">
+      <a href="#s1">01 Задача</a><a href="#s2">02 Рынок</a><a href="#s3">03 Население</a>
+      <a href="#s4">04 Районы</a><a href="#s5">05 Генплан</a><a href="#s6">06 Траектория</a>
+      <a href="#s7">07 Застройщики</a><a href="#s8">08 Инфра</a><a href="#s9">09 Карта</a>
+      <a href="#s10">10 Скоринг</a><a href="#s11">11 Выводы</a>
+    </nav>
+  </div>
+</header>
+
+<!-- 01 HERO -->
+<section id="s1" class="hero screen--dark">
+  <div class="hero__grid"></div>
+  <div class="skyline" id="skyline"></div>
+  <div class="hero__inner">
+    <div class="coords">51.13°N · 71.43°E · ЛЕВЫЙ БЕРЕГ</div>
+    <p class="eyebrow">Поиск коммерческого помещения · мини-исследование</p>
+    <h1>Где купить коммерцию, которая будет <span class="hl">дорожать</span></h1>
+    <p class="lead">Стрит-ретейл 60–80 м² под аренду на левом берегу Астаны. Рынок, генплан до 2035 и траектория районов — чтобы войти в зону <i>до того</i>, как она станет центром.</p>
+    <div class="chips">
+      <span class="chip">Цель: <b>аренда</b></span>
+      <span class="chip"><b>60–80 м²</b></span>
+      <span class="chip">Строящееся <b>≤ 2 лет</b></span>
+      <span class="chip">Левый берег <b>(Есиль)</b></span>
+      <span class="chip">Средний сегмент</span>
+    </div>
+    <div class="thesis">Район <b>EXPO</b> десять лет назад был степной окраиной. Сегодня — почти центр города (готовая коммерция ~485 тыс ₸/м², доходность до 15%). Задача — найти <b>следующий такой район</b>, пока вход дешёвый.</div>
+    <div class="hero__cta">
+      <a class="btn btn--gold" href="#s9">▶ К интерактивной карте</a>
+      <a class="btn btn--ghost" href="#s11">К выводам и топ-3</a>
+    </div>
+  </div>
+</section>
+
+<!-- 02 MARKET -->
+<section id="s2" class="screen screen--paper">
+  <div class="screen__inner">
+    <p class="eyebrow reveal">02 · Рынок коммерческой недвижимости</p>
+    <h2 class="sec reveal">Цифры рынка: дорого на входе, но доходно</h2>
+    <p class="lead reveal">Коммерция 1-й линии стоит в 1,3–2,3 раза дороже жилого метра, но и приносит вдвое больше. Экономика работает, пока не переплачиваешь за «модный» метр.</p>
+    <div class="grid kpis reveal" id="kpis"></div>
+    <div class="two-col" style="margin-top:46px">
+      <div class="reveal">
+        <div class="panel"><h3>Цена входа, тыс ₸/м²</h3><p class="note">Первичка 1-й линии по ЖК (синие) против готового по зонам (золото). <span class="src-tag">Capital Realty, 02.2026; Krisha, 06.2026</span></p><div id="priceChart" class="chart"></div></div>
+      </div>
+      <div class="reveal">
+        <div class="panel"><h3>Доходность брутто, % годовых</h3><p class="note">Стрит-ретейл против офиса и жилья. <span class="src-tag">Capital Realty, 02.2026</span></p><div id="yieldChart" class="chart"></div></div>
+      </div>
+    </div>
+    <div class="panel reveal" style="margin-top:24px">
+      <h3>Проверка расчётом: помещение 70 м² на 1-й линии</h3>
+      <p class="note">Перекрёстный расчёт «цена ↔ аренда» подтверждает риелторские 10–15% как достижимые, но чувствительные к цене входа:</p>
+      <div class="tbl-wrap" style="margin-top:12px"><table>
+        <thead><tr><th>Сценарий</th><th>Цена входа</th><th>Аренда</th><th>Доходность брутто</th><th>Окупаемость</th></tr></thead>
+        <tbody>
+          <tr><td>Умеренный вход / средняя ставка</td><td>70 млн ₸ (1,0M/м²)</td><td>770 тыс ₸/мес</td><td><b>≈ 13,2%</b></td><td>~7,6 года</td></tr>
+          <tr><td>Дорогой вход / высокая ставка</td><td>91 млн ₸ (1,3M/м²)</td><td>910 тыс ₸/мес</td><td><b>≈ 12,0%</b></td><td>~8,3 года</td></tr>
+          <tr><td>Дорогой метр / скромная ставка</td><td>98 млн ₸ (1,4M/м²)</td><td>630 тыс ₸/мес</td><td><b>≈ 7,7%</b></td><td>~13 лет</td></tr>
+        </tbody>
+      </table></div>
+      <p class="note" style="margin-top:10px">Это <b>брутто</b> (до налогов, простоев, КУ). Чистыми — на 2–4 п.п. меньше. Плюс разрыв 1,5–2,5 года между оплатой стройки и началом аренды.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 03 POPULATION -->
+<section id="s3" class="screen screen--alt">
+  <div class="screen__inner">
+    <p class="eyebrow reveal">03 · Население — главный драйвер</p>
+    <h2 class="sec reveal">1,67 млн сегодня → ~2,3 млн к 2035</h2>
+    <div class="two-col">
+      <div class="reveal">
+        <p class="lead">Город растёт почти целиком за счёт <b>миграции</b> — на неё приходится ~77% прироста, и почти вся она внутренняя: люди из регионов оседают в новых жилмассивах. Для арендодателя это означает одно: поток жильцов = поток арендаторов и покупателей у твоего помещения.</p>
+        <div class="grid kpis" id="popKpis" style="margin-top:24px"></div>
+      </div>
+      <div class="reveal"><div class="panel"><h3>Население Астаны, млн чел.</h3><p class="note">Факт (сплошная) и прогноз генплана (пунктир). <span class="src-tag">Бюро нацстатистики РК; генплан-2035</span></p><div id="popChart" class="chart"></div></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- 04 DISTRICTS -->
+<section id="s4" class="screen screen--paper">
+  <div class="screen__inner">
+    <p class="eyebrow reveal">04 · Районы города</p>
+    <h2 class="sec reveal">Шесть районов, два берега</h2>
+    <p class="lead reveal">Река Есіл делит город. Левый берег (Есіль + Нура) — деловое и статусное ядро и зона активной стройки. Под аренду стрит-ретейла интересны именно они.</p>
+    <div class="tbl-wrap reveal"><table>
+      <thead><tr><th>Район</th><th>Берег</th><th>Роль</th><th>Для инвестора</th></tr></thead>
+      <tbody>
+        <tr class="soon"><td><b>Есіль</b></td><td>Левый</td><td>Деловой и админ-центр страны</td><td>Премиум-трафик, но дорогой вход и высокая конкуренция</td></tr>
+        <tr class="soon"><td><b>Нура</b></td><td>Левый</td><td>Спальный рост левобережья (выделен из Есіля, 2023)</td><td>Дешёвый вход + приходящая волна населения — лучший рост</td></tr>
+        <tr><td>Сарайшык</td><td>Юго-восток</td><td>Новый 6-й район (создан 29.01.2025)</td><td>Ставка на рост стоимости, ранняя стадия — вне горизонта 2 лет</td></tr>
+        <tr><td>Алматинский</td><td>Правый</td><td>Самый населённый (390→659 тыс к 2035)</td><td>Дешевле, но мало новых ЖК с качественным ретейлом</td></tr>
+        <tr><td>Сарыарка</td><td>Правый</td><td>Старый центр (Целиноград)</td><td>Сложившаяся застройка, мало новой коммерции</td></tr>
+        <tr><td>Байконыр</td><td>Правый</td><td>Плотный жилой/смешанный</td><td>Локальный спрос, вне фокуса</td></tr>
+      </tbody>
+    </table></div>
+  </div>
+</section>
+
+<!-- 05 GENPLAN -->
+<section id="s5" class="screen screen--dark">
+  <div class="screen__inner">
+    <p class="eyebrow reveal">05 · Генеральный план до 2035</p>
+    <h2 class="sec reveal">Куда государство «тянет» город</h2>
+    <p class="lead reveal">Генплан утверждён Правительством РК. Город уплотняется и растёт в четыре стороны — <b>три из четырёх векторов лежат на левом берегу и юго-востоке</b>, ровно там, где интерес инвестора.</p>
+    <div class="grid cards reveal">
+      <div class="card"><div class="rank">ВЕКТОР 1</div><h3>Юго-восток</h3><p class="note">К Карагандинской трассе (район ТЦ «Метро») и южнее массива Тельмана — новый фронт застройки.</p></div>
+      <div class="card"><div class="rank">ВЕКТОР 2</div><h3>Мәңгілік Ел</h3><p class="note">Восточный луч левобережья — продолжение делового коридора от EXPO.</p></div>
+      <div class="card"><div class="rank">ВЕКТОР 3</div><h3>Западнее Туран</h3><p class="note">Запад левого берега — новые кварталы за проспектом Туран.</p></div>
+      <div class="card"><div class="rank">НОВЫЙ ЦЕНТР</div><h3>Сарайшык</h3><p class="note">6-й район создан в 2025-м из перегруженного Алматинского. Через него — эстакадный LRT. Прямая аналогия с историей EXPO.</p></div>
+    </div>
+    <div class="grid kpis reveal" id="genKpis" style="margin-top:30px"></div>
+    <p class="note reveal" style="margin-top:18px; color:#7d93a8">Приоритет движения в центре по генплану: пешеход → общественный транспорт → авто → парковка. Город сознательно делает центр пешеходным — структурный плюс для стрит-ретейла.</p>
+  </div>
+</section>
+
+<!-- 06 TRAJECTORY -->
+<section id="s6" class="screen screen--alt">
+  <div class="screen__inner">
+    <p class="eyebrow reveal">06 · Траектория «следующий Expo»</p>
+    <h2 class="sec reveal">Механика «окраина → центр»</h2>
+    <p class="lead reveal">Стоимость и трафик создаёт не сегодняшний центр, а связка <b>якорь + транспорт + волна жилья</b>, которую генплан направляет в зону. Так сработал EXPO. Ищем зоны на ранней стадии той же связки.</p>
+    <div class="grid cards reveal">
+      <div class="card win"><div class="rank">★ ЛУЧШИЙ БАЛАНС</div><h3>Нура</h3><p class="note">Волна расселения + 9 школ (максимум по городу) + станции LRT «Нұра»/«Ұлы дала» + дешёвый вход (квартиры от 472 тыс ₸/м²). Заходить, пока зона «созревает». Аналог ранней истории EXPO в пределах левого берега.</p></div>
+      <div class="card"><div class="rank">НАДЁЖНО СЕЙЧАС</div><h3>Коридор EXPO / Нұрлы жол</h3><p class="note">Доказанный рост: MEGA, МФЦА, конечная LRT уже работают. Вход дорогой, доходность 12–15%, риск низкий.</p></div>
+      <div class="card"><div class="rank">РОСТ СТОИМОСТИ</div><h3>Сарайшык</h3><p class="note">Сильнейший структурный «следующий Expo», но правый берег/юго-восток и ранняя стадия — это про перепродажу через годы, не про аренду сейчас. Держать на радаре.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- 07 DEVELOPERS -->
+<section id="s7" class="screen screen--paper">
+  <div class="screen__inner">
+    <p class="eyebrow reveal">07 · Застройщики и объекты</p>
+    <h2 class="sec reveal">Что строится на левом берегу</h2>
+    <p class="lead reveal">Строящиеся ЖК со стрит-ретейлом. Подсвечены объекты со сдачей ≤ 2 лет (приоритет покупки). Каждая строка кликабельна — переход на страницу ЖК и отдел продаж, чтобы проверить наличие лота.</p>
+    <div class="tbl-wrap reveal"><table id="devTable">
+      <thead><tr><th>ЖК</th><th>Застройщик</th><th>Зона</th><th>Сдача</th><th>Стрит-ретейл</th><th>Ссылки</th></tr></thead>
+      <tbody id="devBody"></tbody>
+    </table></div>
+    <div class="lots reveal">
+      <h3>🔎 Живые лоты коммерции в продаже (Krisha, Есіль, 1 этаж)</h3>
+      <p class="note">Конкретные объявления целевого формата — чтобы прямо сейчас проверить цену и связаться с продавцом:</p>
+      <ul>
+        <li>ЖК SANDI QALA-2 — 71 м² — 91,5 млн ₸ (≈1,29M/м²) — <a class="lk" target="_blank" rel="noopener" href="https://krisha.kz/a/show/1009564368">смотреть лот →</a></li>
+        <li>ЖК ABAT — 86,7 м² — 110 млн ₸ (≈1,27M/м²) — <a class="lk" target="_blank" rel="noopener" href="https://krisha.kz/a/show/1009580540">смотреть лот →</a></li>
+        <li>ЖК Space — 111,8 м² — 73 млн ₸ (≈653k/м², черновая) — <a class="lk" target="_blank" rel="noopener" href="https://krisha.kz/a/show/1012653935">смотреть лот →</a></li>
+        <li>Весь раздел коммерции Есіля — <a class="lk" target="_blank" rel="noopener" href="https://krisha.kz/prodazha/kommercheskaya-nedvizhimost/astana-esilskij/">открыть поиск →</a></li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- 08 INFRA -->
+<section id="s8" class="screen screen--alt">
+  <div class="screen__inner">
+    <p class="eyebrow reveal">08 · Инфраструктура</p>
+    <h2 class="sec reveal">Что создаёт трафик рядом</h2>
+    <p class="lead reveal">Главное событие 2026 года — <b>запуск LRT (16 мая 2026)</b>: 18 станций, в основном на левом берегу. Каждая станция = точка пешеходного трафика. Плюс волна школ в Есіль/Нура.</p>
+    <div class="grid cards reveal" id="infraCards"></div>
+  </div>
+</section>
+
+<!-- 09 INTERACTIVE MAP -->
+<section id="s9" class="screen screen--dark">
+  <div class="screen__inner">
+    <p class="eyebrow reveal">09 · Интерактивная карта развития</p>
+    <h2 class="sec reveal">Левый берег во времени</h2>
+    <p class="lead reveal">Двигай ползунок по месяцам — объекты «загораются» в момент сдачи. Золотой коридор ползунка — окно покупки ≤ 2 года. Клик по точке → застройщик, срок, ссылки.</p>
+    <div class="map-shell">
+      <div class="map-controls">
+        <div class="slider-box">
+          <div class="slider-head"><span class="m" id="monthLabel">—</span><span class="cnt" id="counter"></span></div>
+          <div class="track"><div class="window" id="window"></div><input type="range" id="month" min="0" max="78" step="1" value="0" aria-label="Месяц"></div>
+          <div class="win-note" id="winNote">золотая зона = приоритет покупки (сдача ≤ 2 лет)</div>
+        </div>
+        <button class="play" id="play">▶ Проиграть</button>
+        <div class="filters" id="filters"></div>
+      </div>
+      <div class="map-wrap">
+        <div class="map-stage">
+          <svg id="cityMap" viewBox="0 0 1000 700" role="img" aria-label="Стилизованная схема левого берега Астаны">
+            <g id="zonesLayer"></g><g id="lrtLayer"></g><g id="objectsLayer"></g>
+          </svg>
+        </div>
+        <aside class="objcard empty" id="objCard">Выбери объект на карте</aside>
+      </div>
+      <div class="legend" id="legend"></div>
+    </div>
+  </div>
+</section>
+
+<!-- 10 SCORING -->
+<section id="s10" class="screen screen--paper">
+  <div class="screen__inner">
+    <p class="eyebrow reveal">10 · Скоринг локаций</p>
+    <h2 class="sec reveal">Сравнение зон под профиль покупки</h2>
+    <p class="lead reveal">Семь критериев с весами (трафик, траектория, доходность — вес ×3; остальное ×2). Для «цены входа» и «конкуренции» выше балл = выгоднее. Веса прозрачны — можно не согласиться.</p>
+    <div class="reveal" id="scoreBoard" style="margin-top:26px"></div>
+    <div class="crit-legend reveal" id="critLegend"></div>
+  </div>
+</section>
+
+<!-- 11 CONCLUSIONS -->
+<section id="s11" class="screen screen--alt">
+  <div class="screen__inner">
+    <p class="eyebrow reveal">11 · Выводы и рекомендации</p>
+    <h2 class="sec reveal">Куда смотреть в первую очередь</h2>
+    <div class="grid top3 reveal">
+      <div class="card win"><div class="rank">★ ТОП-1 · под тезис роста</div><h3>Нура — новые жилмассивы</h3><p class="note">Дешёвый вход + приходящая волна населения, школы и LRT. Лучший риск/доходность под стратегию «следующий Expo». Цель — ЖК со стрит-ретейлом вдоль Ұлы Дала (напр. UIA Birlik, Aisar).</p></div>
+      <div class="card"><div class="rank">ТОП-2 · надёжно сейчас</div><h3>Коридор EXPO / Нұрлы жол</h3><p class="note">Готовый трафик: MEGA, МФЦА, конечная LRT. Дороже вход, но доходность 12–15% и низкий риск. Под аренду «здесь и сейчас».</p></div>
+      <div class="card"><div class="rank">ТОП-3 · реальные сдачи</div><h3>Кластер Nexpo / MOD (Есіль)</h3><p class="note">Плотная стройка со стрит-ретейлом, сдачи 2026–27. Средний вход, есть конкретные объекты с коммерцией (MOD Urban, Sanara, Capital Park Art).</p></div>
+    </div>
+    <div class="checklist reveal">
+      <h3>Чек-лист перед сделкой</h3>
+      <ul>
+        <li>Позвонить в отдел продаж — реально ли в продаже лот 60–80 м² (статус «planned» ≠ «есть»)</li>
+        <li>Назначение помещения и возможность вида деятельности арендатора</li>
+        <li>Электромощность (общепит — от 40 кВт), вода/канализация, вентиляция</li>
+        <li>Отдельный вход, витрины, высота потолков, 1-я линия (а не двор)</li>
+        <li>Парковка и пешеходный трафик у входа</li>
+        <li>Срок сдачи в договоре и репутация застройщика (гарантия KHC)</li>
+        <li>Реальная ставка аренды в этом ЖК (спросить соседние помещения)</li>
+        <li>Разрыв «оплата → аренда»: заложить 1,5–2,5 года без дохода</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<footer class="foot">
+  <div class="foot__inner">
+    <h3>Источники</h3>
+    <div class="src-list" id="srcList"></div>
+    <div class="disc" id="disc"></div>
+  </div>
+</footer>
+
+<script>
+/* ============ DATA ============ */
+const BUILD_DATE = "17 июня 2026";
+
+const KPIS = [
+  {v:"0,7–1,4", u:"M ₸/м²", l:"Цена входа, первичка 1-й линии", cls:"kpi--esil"},
+  {v:"9–15", u:"тыс ₸/м²·мес", l:"Ставка аренды стрит-ретейла", cls:"kpi--esil"},
+  {v:"10–15", u:"%", l:"Доходность брутто (расчёт 8–13%)", cls:"kpi--gold"},
+  {v:"7–9", u:"лет", l:"Окупаемость", cls:"kpi--gold"},
+  {v:"~190", u:"м²/1000", l:"Обеспеченность ТРЦ (vs 400 Алматы)", cls:"kpi--esil"},
+];
+const POP_KPIS = [
+  {v:"1,67", u:"млн", l:"Население на май 2026", cls:"kpi--esil"},
+  {v:"+56", u:"тыс", l:"Прирост за 7 мес.", cls:"kpi--gold"},
+  {v:"~77", u:"%", l:"Прироста — это миграция", cls:"kpi--gold"},
+];
+const GEN_KPIS = [
+  {v:"43", u:"млн м²", l:"Жилья к постройке 2025–35", cls:"kpi--gold"},
+  {v:">1", u:"млн", l:"Новых квартир и домов", cls:"kpi--esil"},
+  {v:"18", u:"станций", l:"LRT запущен 16.05.2026", cls:"kpi--esil"},
+  {v:"6,3", u:"трлн ₸", l:"Объём инвестиций генплана", cls:"kpi--gold"},
+];
+
+/* object types */
+const TYPES = {
+  residential:{c:"#3E86C0", l:"Жильё (ЖК)"},
+  mall:{c:"#E0A82E", l:"ТРЦ"},
+  office:{c:"#8E7BD6", l:"Бизнес-центр"},
+  school:{c:"#3FA66B", l:"Школа"},
+  med:{c:"#D8624A", l:"Медицина"},
+  transport:{c:"#1FA9C2", l:"LRT / транспорт"},
+};
+
+/* zones for stylized schema */
+const ZONES = [
+  {x:300,y:300,w:250,h:150,lab:"ЕСІЛЬ · ядро",gold:false},
+  {x:560,y:330,w:210,h:140,lab:"Nexpo / MOD",gold:false},
+  {x:620,y:380,w:300,h:200,lab:"EXPO · Нұрлы жол",gold:true},
+  {x:180,y:400,w:260,h:200,lab:"НҰРА · новые массивы",gold:true},
+  {x:330,y:230,w:170,h:110,lab:"ТУРАН",gold:false},
+];
+
+/* LRT polyline (stylized, airport -> nurly zhol) */
+const LRT_PTS = "300,610 380,560 430,500 480,470 500,460 560,455 605,460 660,500 715,560 745,575";
+
+/* objects: zone {x,y} 0..1 ; delivery YYYY | YYYY-MM | YYYY-Qn */
+const OBJECTS = [
+ // priority residential (left bank, retail, <=2yr)
+ {id:"nexpo-classic",name:"ЖК Nexpo Classic Style",type:"residential",district:"Есіль",x:0.60,y:0.50,dev:"BI Group",delivery:"2026-Q3",units:389,retail:true,retailStatus:"planned",price:"кв. от 1,1M ₸/м²",conf:"announced",links:{project:"https://korter.kz/nexpo-classic-style-астана",sales:"https://korter.kz/nexpo-classic-style-астана",listing:"",map:""},source:"korter.kz",notes:"Напротив MEGA Silk Way, пр. Кабанбай Батыра / Рыскулов."},
+ {id:"mod-urban",name:"ЖК MOD Urban",type:"residential",district:"Есіль",x:0.635,y:0.535,dev:"BI Group",delivery:"2026-Q4",units:417,retail:true,retailStatus:"for_sale",price:"кв. от 651k ₸/м²",conf:"announced",links:{project:"https://korter.kz/mod-urban-astana",sales:"https://korter.kz/mod-urban-astana",listing:"",map:""},source:"korter.kz",notes:"Прямо заявлены помещения под кафе, офисы, магазины."},
+ {id:"nexpo-aura",name:"ЖК Nexpo Aura",type:"residential",district:"Есіль",x:0.575,y:0.475,dev:"BI Group",delivery:"2026-Q4",units:204,retail:false,retailStatus:"unknown",price:"кв. от 781k ₸/м²",conf:"announced",links:{project:"https://kapster.kz/zk-nexpo-aura",sales:"https://kapster.kz/zk-nexpo-aura",listing:"",map:""},source:"kapster.kz",notes:"Пересечение пр. Мангилик Ел и ул. Рыскулов."},
+ {id:"capital-park-art",name:"ЖК Capital Park. Art",type:"residential",district:"Есіль",x:0.49,y:0.49,dev:"BI Group",delivery:"2027-Q2",units:538,retail:false,retailStatus:"unknown",price:"кв. от 763k ₸/м²",conf:"announced",links:{project:"https://korter.kz/жк-capital-park-art-астана",sales:"https://korter.kz/жк-capital-park-art-астана",listing:"",map:""},source:"korter.kz",notes:"пр. Аль-Фараби, кластер Capital Park."},
+ {id:"aisar",name:"ЖК Aisar",type:"residential",district:"Есіль",x:0.45,y:0.595,dev:"BI Group",delivery:"2026-Q4",units:743,retail:false,retailStatus:"unknown",price:"кв. от 486k ₸/м²",conf:"announced",links:{project:"https://korter.kz/жк-aisar-астана",sales:"https://korter.kz/жк-aisar-астана",listing:"",map:""},source:"korter.kz",notes:"Крупный (743 кв.), у Зелёного пояса и канала Нура-Есіл."},
+ {id:"sanara",name:"ЖК Sanara",type:"residential",district:"Есіль",x:0.615,y:0.555,dev:"Sensata Group",delivery:"2027-Q2",units:692,retail:true,retailStatus:"planned",price:"кв. от 685k ₸/м²",conf:"announced",links:{project:"https://krisha.kz/complex/show/astana/sanara/",sales:"https://krisha.kz/complex/show/astana/sanara/",listing:"",map:""},source:"krisha.kz",notes:"пр. Мәңгілік Ел / Хусейн бен Талал. У Sensata есть портал коммерции."},
+ {id:"fortis",name:"ЖК Fortis",type:"residential",district:"Есіль",x:0.525,y:0.455,dev:"BAZIS-A",delivery:"2026-Q4",units:0,retail:true,retailStatus:"planned",price:"кв. от 556k ₸/м²",conf:"announced",links:{project:"https://korter.kz/жк-fortis-астана",sales:"https://korter.kz/жк-fortis-астана",listing:"",map:""},source:"korter.kz",notes:"ул. Казыбек би 19а. Гарантия Kazakhstan Housing Company."},
+ {id:"landmark-gold",name:"ЖК Landmark Gold",type:"residential",district:"Есіль",x:0.555,y:0.425,dev:"BAZIS-A",delivery:"2027-Q4",units:0,retail:true,retailStatus:"planned",price:"кв. от 748k ₸/м²",conf:"announced",links:{project:"https://korter.kz/жк-landmark-gold-астана",sales:"https://korter.kz/жк-landmark-gold-астана",listing:"",map:""},source:"korter.kz",notes:"ул. Сыганак 31, деловой кластер Landmark у Кабанбай Батыра."},
+ {id:"adamant-plus",name:"ЖК ADAMANT Plus",type:"residential",district:"Есіль",x:0.485,y:0.435,dev:"BAZIS-A",delivery:"2026-Q4",units:0,retail:false,retailStatus:"unknown",price:"нет данных",conf:"forecast",links:{project:"https://korter.kz/жк-adamant-plus-пятна-1011-астана",sales:"https://korter.kz/жк-adamant-plus-пятна-1011-астана",listing:"",map:""},source:"korter.kz",notes:"Левобережный кластер BAZIS-A (ссылка из списка застройщика, поштучно не проверена)."},
+ {id:"uia-birlik",name:"ЖК UIA. BIRLIK",type:"residential",district:"Нура",x:0.335,y:0.655,dev:"BI Group",delivery:"2027-Q2",units:425,retail:false,retailStatus:"unknown",price:"кв. от 472k ₸/м²",conf:"announced",links:{project:"https://korter.kz/uia-birlik-астана",sales:"https://korter.kz/uia-birlik-астана",listing:"",map:""},source:"korter.kz",notes:"Нура, вдоль пр. Улы Дала. Масштабный квартал — высокий будущий трафик."},
+ // delivered with confirmed retail (reference)
+ {id:"tumar-residence",name:"ЖК Tumar Residence",type:"residential",district:"Есіль",x:0.655,y:0.515,dev:"Tumar Group",delivery:"2025-Q4",units:260,retail:true,retailStatus:"for_sale",price:"кв. 510–530k ₸/м²",conf:"confirmed",links:{project:"https://krisha.kz/complex/show/astana/tumarresidence/",sales:"https://krisha.kz/complex/show/astana/tumarresidence/",listing:"",map:"https://2gis.kz/astana/firm/70000001083429290"},source:"krisha.kz · 2gis.kz",notes:"Сдан. Супермаркет, салон, кафе; потолки 4,2 м, витрины. Образец готового ретейла."},
+ {id:"nexpo-union",name:"ЖК Nexpo Union",type:"residential",district:"Есіль",x:0.595,y:0.505,dev:"BI Group",delivery:"2024",units:229,retail:true,retailStatus:"for_sale",price:"вторичка",conf:"confirmed",links:{project:"https://korter.kz/nexpo-union-нур-султан-астана",sales:"https://korter.kz/nexpo-union-нур-султан-астана",listing:"",map:""},source:"korter.kz",notes:"Сдан. Коммерческие помещения на 1 этажах."},
+ {id:"nexpo-city",name:"ЖК Nexpo City",type:"residential",district:"Есіль",x:0.565,y:0.535,dev:"BI Group",delivery:"2022",units:6700,retail:true,retailStatus:"for_sale",price:"вторичка",conf:"confirmed",links:{project:"https://korter.kz/жк-nexpo-city-астана",sales:"https://korter.kz/жк-nexpo-city-астана",listing:"",map:""},source:"korter.kz",notes:"Очень крупный (~6700 кв.) — высокий трафик. Ретейл с витражами."},
+ {id:"asylym",name:"ЖК Asylym",type:"residential",district:"Есіль",x:0.585,y:0.575,dev:"NAK",delivery:"2023",units:207,retail:true,retailStatus:"for_sale",price:"кв. от 515k ₸/м²",conf:"confirmed",links:{project:"https://korter.kz/жк-asylym-астана",sales:"https://korter.kz/жк-asylym-астана",listing:"",map:""},source:"korter.kz",notes:"пр. Мангилик Ел 30, у Триумфальной арки. Ретейл на 1 этажах."},
+ {id:"europe-city",name:"ЖК Europe City",type:"residential",district:"Есіль",x:0.665,y:0.435,dev:"Orda Invest",delivery:"2023",units:520,retail:true,retailStatus:"for_sale",price:"крупные площади",conf:"confirmed",links:{project:"https://korter.kz/жк-europe-city-нур-султан-астана",sales:"https://korter.kz/жк-europe-city-нур-султан-астана",listing:"",map:""},source:"korter.kz",notes:"Торговая галерея 11 000 м². Преим. большие форматы, не 60–80 м²."},
+ // context / trajectory
+ {id:"ostrov",name:"big-ville OSTROV",type:"residential",district:"Нура",x:0.40,y:0.61,dev:"BI Group",delivery:"2030",units:0,retail:true,retailStatus:"planned",price:"4Life кв. от 458k ₸/м²",conf:"forecast",links:{project:"https://korter.kz/ostrov4life-астана",sales:"https://korter.kz/ostrov4life-астана",listing:"",map:""},source:"korter.kz",notes:"Мастер-план на набережной Есіля, очереди до ~2029–2032 (даты не подтверждены)."},
+ {id:"river-city",name:"ЖК River City",type:"residential",district:"Есіль",x:0.435,y:0.575,dev:"Орда Строй",delivery:"2028-Q4",units:120,retail:false,retailStatus:"unknown",price:"малоэтажный",conf:"forecast",links:{project:"https://korter.kz/жк-river-city-астана",sales:"https://korter.kz/жк-river-city-астана",listing:"",map:""},source:"korter.kz",notes:"Мелкий (120 кв., без лифта) — низкий трафик. Срок не подтверждён."},
+ // infrastructure — malls (existing)
+ {id:"mega",name:"ТРЦ MEGA Silk Way",type:"mall",district:"Есіль",x:0.725,y:0.625,dev:"—",delivery:"2018",units:0,retail:false,retailStatus:"unknown",price:"~140 000 м²",conf:"confirmed",links:{project:"",sales:"",listing:"",map:"https://2gis.kz/astana/firm/70000001026995330"},source:"2gis.kz",notes:"Крупнейший ТРЦ города, якорь левого берега у вокзала/EXPO."},
+ {id:"khan-shatyr",name:"ТРЦ Хан Шатыр",type:"mall",district:"Есіль",x:0.415,y:0.395,dev:"—",delivery:"2010",units:0,retail:false,retailStatus:"unknown",price:"",conf:"confirmed",links:{project:"https://www.khanshatyr.com/ru",sales:"",listing:"",map:"https://2gis.kz/astana/firm/70000001018125368"},source:"2gis.kz",notes:"ТРЦ-достопримечательность, начало оси Туран."},
+ {id:"asia-park",name:"ТРЦ Asia Park",type:"mall",district:"Есіль",x:0.545,y:0.49,dev:"—",delivery:"2012",units:0,retail:false,retailStatus:"unknown",price:"~150 магазинов",conf:"confirmed",links:{project:"",sales:"",listing:"",map:"https://2gis.kz/astana/firm/70000001018123410"},source:"2gis.kz",notes:"Центр левого берега, Кабанбай батыра 21."},
+ {id:"keruen",name:"ТРК Керуен",type:"mall",district:"Есіль",x:0.505,y:0.45,dev:"—",delivery:"2009",units:0,retail:false,retailStatus:"unknown",price:"",conf:"confirmed",links:{project:"",sales:"",listing:"",map:"https://2gis.kz/astana/firm/70000001018099410"},source:"2gis.kz",notes:"В ядре адм. центра, у Байтерека."},
+ // offices
+ {id:"talan",name:"Talan Towers",type:"office",district:"Есіль",x:0.50,y:0.435,dev:"—",delivery:"2017",units:0,retail:false,retailStatus:"unknown",price:"класс A",conf:"confirmed",links:{project:"",sales:"",listing:"",map:""},source:"Wikipedia",notes:"Класс A, mixed-use с Ritz-Carlton. Топовый бизнес-адрес."},
+ {id:"emerald",name:"Emerald Tower",type:"office",district:"Есіль",x:0.545,y:0.465,dev:"—",delivery:"2016",units:0,retail:false,retailStatus:"unknown",price:"~110 000 м²",conf:"confirmed",links:{project:"https://emeraldtower.kz/",sales:"",listing:"",map:"https://2gis.kz/astana/firm/70000001037207680"},source:"2gis.kz",notes:"Бульвар Нурлы Жол, одно из высочайших зданий РК."},
+ {id:"aifc",name:"МФЦА / AIFC + Astana Hub",type:"office",district:"Есіль",x:0.715,y:0.595,dev:"—",delivery:"2018",units:0,retail:false,retailStatus:"unknown",price:"кластер",conf:"confirmed",links:{project:"https://investastana.kz/about-city/aifc/",sales:"",listing:"",map:""},source:"investastana.kz",notes:"Деловой кластер на базе EXPO-2017. Сильнейший генератор офисного трафика."},
+ // transport (LRT — launched 2026-05)
+ {id:"lrt-nurlyzhol",name:"LRT «Нұрлы жол»",type:"transport",district:"Есіль",x:0.74,y:0.635,dev:"—",delivery:"2026-05",units:0,retail:false,retailStatus:"unknown",price:"конечная",conf:"confirmed",links:{project:"",sales:"",listing:"",map:""},source:"tengrinews.kz",notes:"Вокзал + MEGA + EXPO/МФЦА — максимальный трафик."},
+ {id:"lrt-baiterek",name:"LRT «Бәйтерек»",type:"transport",district:"Есіль",x:0.50,y:0.46,dev:"—",delivery:"2026-05",units:0,retail:false,retailStatus:"unknown",price:"",conf:"confirmed",links:{project:"",sales:"",listing:"",map:""},source:"tengrinews.kz",notes:"Символ города, ось Достык, рядом Керуен."},
+ {id:"lrt-mangilik",name:"LRT «Мәңгілік ел»",type:"transport",district:"Есіль",x:0.605,y:0.53,dev:"—",delivery:"2026-05",units:0,retail:false,retailStatus:"unknown",price:"",conf:"confirmed",links:{project:"",sales:"",listing:"",map:""},source:"tengrinews.kz",notes:"Бульвар, EXPO-кластер."},
+ {id:"lrt-nura",name:"LRT «Нұра»",type:"transport",district:"Нура",x:0.40,y:0.605,dev:"—",delivery:"2026-05",units:0,retail:false,retailStatus:"unknown",price:"",conf:"confirmed",links:{project:"",sales:"",listing:"",map:""},source:"tengrinews.kz",notes:"Станция в зоне роста Нура."},
+ {id:"lrt-ulydala",name:"LRT «Ұлы дала»",type:"transport",district:"Нура",x:0.425,y:0.635,dev:"—",delivery:"2026-05",units:0,retail:false,retailStatus:"unknown",price:"",conf:"confirmed",links:{project:"",sales:"",listing:"",map:""},source:"tengrinews.kz",notes:"Станция у новых массивов Нуры."},
+ // schools
+ {id:"school-esil",name:"Школы Есіль (5×2000 мест)",type:"school",district:"Есіль",x:0.62,y:0.57,dev:"Акимат",delivery:"2026",units:0,retail:false,retailStatus:"unknown",price:"строится/план",conf:"announced",links:{project:"",sales:"",listing:"",map:""},source:"kursiv.media · gov.kz",notes:"5 школ по 2000 мест (Мангилик Ел, ЖК Багыстан, Е-669, Орынбор)."},
+ {id:"school-nura",name:"Школы Нура (9 школ)",type:"school",district:"Нура",x:0.33,y:0.67,dev:"Акимат",delivery:"2027",units:0,retail:false,retailStatus:"unknown",price:"план 2026–27",conf:"forecast",links:{project:"",sales:"",listing:"",map:""},source:"kursiv.media",notes:"Максимальный пакет школ по городу — индикатор семейного трафика."},
+ // med
+ {id:"clinic-nurlyzhol",name:"Поликлиника (Нұрлы жол)",type:"med",district:"Есіль",x:0.70,y:0.61,dev:"—",delivery:"2025-Q4",units:0,retail:false,retailStatus:"unknown",price:"350/смену",conf:"confirmed",links:{project:"",sales:"",listing:"",map:""},source:"inform.kz",notes:"Готова у вокзала Нурлы Жол (EXPO-кластер)."},
+ {id:"travmpunkt",name:"Детский травмпункт Есіль/Нура",type:"med",district:"Есіль",x:0.49,y:0.60,dev:"—",delivery:"2026",units:0,retail:false,retailStatus:"unknown",price:"план",conf:"forecast",links:{project:"",sales:"",listing:"",map:""},source:"tengrinews.kz",notes:"Запуск нач. 2026 на базе центра экстренной медицины."},
+];
+
+const SCORING = {
+  criteria:[
+    {key:"traffic",label:"Перспектива трафика",w:3},
+    {key:"trajectory",label:"Траектория «next Expo»",w:3},
+    {key:"yield",label:"Доходность аренды",w:3},
+    {key:"infra",label:"Инфраструктура",w:2},
+    {key:"entry",label:"Цена входа (дешевле=лучше)",w:2},
+    {key:"competition",label:"Конкуренция (меньше=лучше)",w:2},
+    {key:"liquidity",label:"Ликвидность",w:2},
+  ],
+  rows:[
+    {loc:"Коридор EXPO / Нұрлы жол",sub:"Есіль · надёжно сейчас",s:{traffic:5,trajectory:4,yield:4,infra:5,entry:2,competition:3,liquidity:5}},
+    {loc:"Нура — новые жилмассивы",sub:"левый берег · рост",s:{traffic:4,trajectory:5,yield:4,infra:3,entry:5,competition:4,liquidity:3}},
+    {loc:"Есіль — деловое ядро",sub:"Бәйтерек / Достық",s:{traffic:5,trajectory:3,yield:4,infra:5,entry:2,competition:2,liquidity:5}},
+    {loc:"Кластер Nexpo / MOD",sub:"Есіль · реальные сдачи",s:{traffic:4,trajectory:4,yield:4,infra:4,entry:3,competition:3,liquidity:4}},
+    {loc:"Сарайшык — юго-восток",sub:"новый район · перепродажа",s:{traffic:3,trajectory:5,yield:3,infra:2,entry:5,competition:5,liquidity:2}},
+    {loc:"Туран — запад левобережья",sub:"Хан Шатыр",s:{traffic:4,trajectory:3,yield:3,infra:4,entry:3,competition:3,liquidity:4}},
+    {loc:"Правый берег (Алматинский)",sub:"база сравнения",s:{traffic:4,trajectory:2,yield:3,infra:3,entry:4,competition:3,liquidity:3}},
+  ]
+};
+
+const INFRA_CARDS = [
+  {t:"ТРЦ-якоря",d:"MEGA Silk Way (~140 000 м²), Хан Шатыр, Asia Park, Керуен — все на левом берегу, работают. Новых крупных ТРЦ в стройке нет → рынок недонасыщен.",tag:"ГОТОВО"},
+  {t:"LRT — 18 станций",d:"Запущен 16 мая 2026. От аэропорта через весь левый берег до вокзала Нұрлы жол. Каждая станция = пешеходный трафик для ретейла.",tag:"ГОТОВО ✅"},
+  {t:"Волна школ",d:"5 школ по 2000 мест в Есіль (2026) + 9 школ в Нура (2026–27, максимум по городу). Растёт семейный трафик в новых массивах.",tag:"СТРОИТСЯ / ПЛАН"},
+  {t:"Бизнес-центры",d:"Talan Towers, Emerald, кластер МФЦА/Astana Hub на EXPO, коридор Q/Q2/Держава по Кабанбай батыра. Сильный офисный трафик.",tag:"ГОТОВО"},
+  {t:"Медицина",d:"Поликлиника у Нұрлы жол готова; детский травмпункт Есіль/Нура и 2 поликлиники — план. Левобережная медицина пока в основном в планах.",tag:"ГОТОВО + ПЛАН"},
+];
+
+const SOURCES = [
+  {t:"Capital Realty — Инвестиции в коммерцию Астаны 2026",u:"https://capital-realty.kz/blog/kommercheskaya-nedvizhimost-astana-2026-investicii.html"},
+  {t:"Capital Realty — Арендный бизнес в Астане 2026",u:"https://capital-realty.kz/blog/arendnyi-biznes-astana-2026.html"},
+  {t:"Krisha.kz — продажа коммерции, Есільский р-н",u:"https://krisha.kz/prodazha/kommercheskaya-nedvizhimost/astana-esilskij/typi-svobodnoe_naznachenie/"},
+  {t:"Krisha.kz — аренда коммерции, Есільский р-н",u:"https://krisha.kz/arenda/kommercheskaya-nedvizhimost/astana-esilskij/"},
+  {t:"Kazpravda — рынок коммерческой недвижимости (CBRE)",u:"https://kazpravda.kz/n/kachestvo-dorozhaet-bystree-metrazha-kak-ustroen-rynok-kommercheskoy-nedvizhimosti-v-kazahstane/"},
+  {t:"na-tumbe.kz — прогноз рынка (Scot Holland | CBRE)",u:"https://na-tumbe.kz/prognoz-rynka-kommercheskoj-nedvizhimosti-kazahstana-na-2025-god/"},
+  {t:"Бюро нацстатистики РК — население Астаны",u:"https://stat.gov.kz/ru/region/astana/"},
+  {t:"Генеральный план Астаны (акт Правительства РК)",u:"https://adilet.zan.kz/rus/docs/P2400000033"},
+  {t:"Генплан Астаны — полный текст (PDF)",u:"https://primeminister.kz/assets/media/genplan-rus.pdf"},
+  {t:"Informburo — новый генплан: рост, школы, LRT",u:"https://informburo.kz/stati/novyi-genplan-astany-cto-snesut-gde-budut-novye-skoly-i-kakie-raiony-soedinit-lrt_1668593083"},
+  {t:"Tengrinews — схема и станции LRT",u:"https://tengrinews.kz/kazakhstan_news/poyavilas-shema-dvijeniya-i-nazvaniya-stantsiy-astana-lrt-599301/"},
+  {t:"Kursiv — новые школы Астаны",u:"https://kz.kursiv.media/2024-05-24/zhzh-schoolastana/"},
+  {t:"Gov.kz — акимат: 24 школы открыты",u:"https://www.gov.kz/memleket/entities/astana/press/news/details/911357"},
+  {t:"Astana TV — новый район Сарайшык",u:"https://astanatv.kz/ru/news/112601/"},
+  {t:"Tengrinews — медобъекты Астаны",u:"https://tengrinews.kz/kazakhstan_news/perinatalnyiy-tsentr-travmpunkt-polikliniki-postroyat-astane-588669/"},
+  {t:"Korter.kz — карточки строящихся ЖК (объекты)",u:"https://korter.kz/новостройки-астана"},
+  {t:"2GIS Астана — существующие ТРЦ/БЦ",u:"https://2gis.kz/astana"},
+  {t:"BI Group — эталонный ЖК Tarih",u:"https://bi.group/ru/landing/uia-tarih"},
+];
+
+/* ============ HELPERS ============ */
+const el = s => document.querySelector(s);
+const ce = (t,c)=>{const e=document.createElement(t); if(c)e.className=c; return e;};
+const enc = u => u? encodeURI(u) : "";
+function kpiHTML(k){return `<div class="kpi ${k.cls||''}"><div class="kpi__val">${k.v}<span class="u">${k.u}</span></div><div class="kpi__lab">${k.l}</div></div>`;}
+function confBadge(c){const m={confirmed:["b-confirmed","подтв."],announced:["b-announced","анонс"],forecast:["b-forecast","прогноз"]};const x=m[c]||m.forecast;return `<span class="badge ${x[0]}">${x[1]}</span>`;}
+function retailBadge(o){if(!o.retail)return '<span class="muted">—</span>';const m={for_sale:["b-forsale","в продаже"],planned:["b-planned","в проекте"],unknown:["b-unknown","уточнять"]};const x=m[o.retailStatus]||m.unknown;return `<span class="badge ${x[0]}">${x[1]}</span>`;}
+function ymToIndex(s){const p=s.split("-");const y=+p[0];let m=0;if(p[1]){m=p[1][0]==="Q"?(+p[1].slice(1))*3-1:(+p[1])-1;}return y*12+m;}
+const M0 = ymToIndex("2026-06");
+const MN = ymToIndex("2032-12");
+const WIN_END = ymToIndex("2028-06");
+function idxLabel(i){const y=Math.floor(i/12);const m=i%12;const q=Math.floor(m/3)+1;return `${y} · Q${q}`;}
+
+/* ============ RENDER STATIC ============ */
+el("#kpis").innerHTML = KPIS.map(kpiHTML).join("");
+el("#popKpis").innerHTML = POP_KPIS.map(kpiHTML).join("");
+el("#genKpis").innerHTML = GEN_KPIS.map(kpiHTML).join("");
+el("#infraCards").innerHTML = INFRA_CARDS.map(c=>`<div class="card"><div class="rank">${c.tag}</div><h3>${c.t}</h3><p class="note">${c.d}</p></div>`).join("");
+
+// skyline
+(function(){const wrap=el("#skyline");const hs=[120,180,90,210,150,170,110,200,140,185,100,160,130,190,115,175];
+  hs.forEach((h,i)=>{const b=ce("div","bld");b.style.height=h+"px";
+    const wins=Math.floor(h/26);for(let w=0;w<wins;w++){const s=ce("span");s.style.left=(i%2?6:14)+"px";s.style.bottom=(14+w*22)+"px";s.style.animationDelay=((i*0.4+w*0.25)%6)+"s";b.appendChild(s);}
+    wrap.appendChild(b);});})();
+
+// developers table
+(function(){const order={for_sale:0,planned:1,unknown:2};
+  const list=OBJECTS.filter(o=>o.type==="residential").slice().sort((a,b)=>ymToIndex(a.delivery)-ymToIndex(b.delivery));
+  el("#devBody").innerHTML=list.map(o=>{
+    const soon=ymToIndex(o.delivery)<=WIN_END && ymToIndex(o.delivery)>=M0;
+    const lk=(u,t)=>u?`<a class="lk" target="_blank" rel="noopener" href="${enc(u)}">${t}</a>`:`<span class="lk lk--off">${t}</span>`;
+    return `<tr class="${soon?'soon':''}">
+      <td><b>${o.name}</b><div class="src-tag">${o.notes||''}</div></td>
+      <td>${o.dev}</td><td>${o.district}</td>
+      <td>${o.delivery} ${confBadge(o.conf)}</td>
+      <td>${retailBadge(o)}</td>
+      <td>${lk(o.links.project,'ЖК')} · ${lk(o.links.sales,'Отдел продаж')} ${o.links.map?'· '+lk(o.links.map,'Карта'):''}</td>
+    </tr>`;}).join("");})();
+
+// sources + disclaimer
+el("#srcList").innerHTML = SOURCES.map(s=>`<div class="s"><span class="t">${s.t}</span><a target="_blank" rel="noopener" href="${enc(s.u)}">${s.u}</a></div>`).join("");
+const nResid=OBJECTS.filter(o=>o.type==="residential").length;
+el("#disc").innerHTML = `Сборка: ${BUILD_DATE}. Объектов на карте: ${OBJECTS.length} (из них ЖК — ${nResid}). Данные собраны веб-ресёрчем на дату сборки: цены/ставки/доходность — выборка объявлений и риелторские оценки (не реестр сделок); сроки сдачи — уровень «анонс» (агрегаторы/застройщики), статус коммерции часто «в проекте». Это аналитический инструмент, не инвест-рекомендация и не оферта. Ссылки на отделы продаж и наличие лотов проверяйте перед сделкой — рынок меняется ежедневно.`;
+
+/* ============ CHARTS ============ */
+const axisMono = {fontFamily:"IBM Plex Mono", color:"#5C6B7A", fontSize:11};
+function mkChart(id,opt){const c=echarts.init(el("#"+id));c.setOption(opt);window.addEventListener("resize",()=>c.resize());return c;}
+
+try{
+mkChart("priceChart",{
+  grid:{left:140,right:24,top:10,bottom:24},
+  tooltip:{trigger:"axis",axisPointer:{type:"shadow"},valueFormatter:v=>v+" тыс ₸/м²"},
+  xAxis:{type:"value",axisLabel:axisMono,splitLine:{lineStyle:{color:"#e4ddcc"}}},
+  yAxis:{type:"category",axisLabel:{fontFamily:"IBM Plex Mono",color:"#5C6B7A",fontSize:10.5},
+    data:["Готовое · Нура","Готовое · Туран","Готовое · EXPO","Первичка · Nura View","Первичка · Expo Garden II","Первичка · LRT Station","Первичка · Aura Capital","Первичка · Quantum"]},
+  series:[{type:"bar",barWidth:"62%",
+    data:[
+      {value:380,itemStyle:{color:"#E0A82E"}},{value:420,itemStyle:{color:"#E0A82E"}},{value:485,itemStyle:{color:"#E0A82E"}},
+      {value:780,itemStyle:{color:"#3E86C0"}},{value:820,itemStyle:{color:"#3E86C0"}},{value:880,itemStyle:{color:"#3E86C0"}},{value:950,itemStyle:{color:"#3E86C0"}},{value:1100,itemStyle:{color:"#3E86C0"}}
+    ],
+    itemStyle:{borderRadius:[0,4,4,0]},label:{show:true,position:"right",fontFamily:"IBM Plex Mono",fontSize:10,color:"#5C6B7A"}}]
+});
+
+mkChart("yieldChart",{
+  grid:{left:90,right:30,top:10,bottom:24},
+  tooltip:{trigger:"axis",axisPointer:{type:"shadow"}},
+  xAxis:{type:"value",max:16,axisLabel:{...axisMono,formatter:"{value}%"},splitLine:{lineStyle:{color:"#e4ddcc"}}},
+  yAxis:{type:"category",axisLabel:{fontFamily:"IBM Plex Mono",color:"#5C6B7A",fontSize:11},data:["Жильё","Офис B+","Стрит-ретейл"]},
+  series:[{type:"bar",barWidth:"50%",data:[
+      {value:7,itemStyle:{color:"#9aa7b3"}},{value:10,itemStyle:{color:"#3E86C0"}},{value:13,itemStyle:{color:"#E0A82E"}}],
+    itemStyle:{borderRadius:[0,4,4,0]},
+    label:{show:true,position:"right",fontFamily:"IBM Plex Mono",fontSize:10.5,color:"#5C6B7A",
+      formatter:p=>["5–9%","9–11%","10–15%"][p.dataIndex]}}]
+});
+
+mkChart("popChart",{
+  grid:{left:40,right:20,top:16,bottom:28},
+  tooltip:{trigger:"axis",valueFormatter:v=>v?v+" млн":"—"},
+  legend:{bottom:0,textStyle:{fontFamily:"IBM Plex Mono",fontSize:10.5,color:"#5C6B7A"}},
+  xAxis:{type:"category",boundaryGap:false,axisLabel:axisMono,data:["2016","2025","2026","2030","2035"]},
+  yAxis:{type:"value",min:1,max:2.5,axisLabel:{...axisMono,formatter:"{value}"},splitLine:{lineStyle:{color:"#e4ddcc"}}},
+  series:[
+    {name:"Факт",type:"line",smooth:true,symbolSize:8,lineStyle:{width:3,color:"#1F6FB2"},itemStyle:{color:"#1F6FB2"},
+     data:[1.14,1.61,1.67,null,null]},
+    {name:"Прогноз (генплан)",type:"line",smooth:true,symbolSize:8,lineStyle:{width:3,type:"dashed",color:"#E0A82E"},itemStyle:{color:"#E0A82E"},
+     data:[null,null,1.67,2.0,2.3]}
+  ]
+});
+}catch(e){console.warn("ECharts недоступен (нужен интернет для CDN):",e);}
+
+/* ============ SCORING BOARD ============ */
+(function(){
+  const maxTot = 5*SCORING.criteria.reduce((s,c)=>s+c.w,0);
+  const rows = SCORING.rows.map(r=>({...r,tot:SCORING.criteria.reduce((s,c)=>s+r.s[c.key]*c.w,0)})).sort((a,b)=>b.tot-a.tot);
+  const top = rows[0].tot;
+  el("#scoreBoard").innerHTML = rows.map(r=>`
+    <div class="score-row ${r.tot>=top?'top':''}">
+      <div class="nm">${r.loc}<small>${r.sub}</small></div>
+      <div class="barwrap bar-track"><div class="bar" style="width:${Math.round(r.tot/maxTot*100)}%"></div></div>
+      <div class="tot">${r.tot}</div>
+    </div>`).join("");
+  el("#critLegend").innerHTML = SCORING.criteria.map(c=>`<span>${c.label} ·${c.w}</span>`).join("") + `<span>Σ max = ${maxTot}</span>`;
+})();
+
+/* ============ INTERACTIVE MAP ============ */
+(function(){
+  const zl=el("#zonesLayer"), ll=el("#lrtLayer"), ol=el("#objectsLayer");
+  const SVGNS="http://www.w3.org/2000/svg";
+  const mk=(n,a)=>{const e=document.createElementNS(SVGNS,n);for(const k in a)e.setAttribute(k,a[k]);return e;};
+
+  // river band (upper-right)
+  zl.appendChild(mk("path",{d:"M620,0 L1000,150 L1000,0 Z",class:"river"}));
+  const rl=mk("text",{x:830,y:60,class:"river-lab",transform:"rotate(20 830 60)"});rl.textContent="р. Есіл →";zl.appendChild(rl);
+  const rb=mk("text",{x:870,y:30,class:"river-lab"});rb.textContent="правый берег";zl.appendChild(rb);
+
+  // zones
+  ZONES.forEach(z=>{
+    zl.appendChild(mk("rect",{x:z.x,y:z.y,width:z.w,height:z.h,rx:18,class:"zone-bg",
+      fill:z.gold?"rgba(224,168,46,.08)":"rgba(56,163,209,.06)",stroke:z.gold?"rgba(224,168,46,.35)":"rgba(56,163,209,.25)","stroke-width":1}));
+    const t=mk("text",{x:z.x+14,y:z.y+24,class:"zone-lab"+(z.gold?" zone-lab--gold":"")});t.textContent=z.lab;zl.appendChild(t);
+  });
+  // Saraishyk arrow note
+  const sk=mk("text",{x:840,y:670,class:"zone-lab--gold zone-lab",style:"fill:#E0A82E"});sk.textContent="→ Сарайшык (ЮВ)";zl.appendChild(sk);
+
+  // LRT line
+  ll.appendChild(mk("polyline",{points:LRT_PTS,class:"lrt-line"}));
+  const al=mk("text",{x:285,y:625,class:"river-lab",style:"fill:#1FA9C2"});al.textContent="✈ аэропорт";ll.appendChild(al);
+
+  // objects
+  OBJECTS.forEach(o=>{
+    const cx=o.x*1000, cy=o.y*700, col=TYPES[o.type].c;
+    const r = o.type==="mall"?9 : o.type==="residential"?(o.units>500?8.5:o.units>200?7:6) : o.type==="office"?7.5 : o.type==="transport"?5.5 : 6.5;
+    const g=mk("g",{class:"obj "+(o.conf==="forecast"?"forecast ":"")+"", "data-id":o.id, tabindex:"0", style:"color:"+col});
+    g.appendChild(mk("circle",{class:"ring",cx,cy,r:r+5}));
+    g.appendChild(mk("circle",{class:"core",cx,cy,r,fill:col,stroke:col}));
+    const tt=mk("title");tt.textContent=o.name+" · "+o.delivery;g.appendChild(tt);
+    ol.appendChild(g);
+  });
+
+  // filters + legend
+  const fbox=el("#filters"), lbox=el("#legend");
+  const active=new Set(Object.keys(TYPES));
+  Object.entries(TYPES).forEach(([k,v])=>{
+    const lab=ce("label","filt");lab.innerHTML=`<input type="checkbox" checked data-t="${k}"><span class="sw" style="background:${v.c}"></span>${v.l}`;
+    fbox.appendChild(lab);
+    const it=ce("div","it");it.innerHTML=`<span class="sw" style="background:${v.c}"></span>${v.l}`;lbox.appendChild(it);
+  });
+  const lg2=ce("div","it");lg2.style.color="#9fb4c6";lg2.innerHTML=`<span style="opacity:.5">○ контур</span> = строится · <span>● = сдан/работает</span>`;lbox.appendChild(lg2);
+
+  const range=el("#month"); range.max=MN-M0;
+  // gold window
+  el("#window").style.left="0%";
+  el("#window").style.width=Math.round((WIN_END-M0)/(MN-M0)*100)+"%";
+
+  function counts(idx){
+    let resid=0, other=0;
+    OBJECTS.forEach(o=>{ if(!active.has(o.type))return; if(ymToIndex(o.delivery)<=idx){ o.type==="residential"?resid++:other++; }});
+    return {resid,other};
+  }
+  function render(){
+    const idx=M0+(+range.value);
+    el("#monthLabel").textContent=idxLabel(idx);
+    document.querySelectorAll(".obj").forEach(g=>{
+      const o=OBJECTS.find(x=>x.id===g.dataset.id);
+      const vis=active.has(o.type);
+      g.classList.toggle("hidden",!vis);
+      const delivered=ymToIndex(o.delivery)<=idx;
+      g.classList.toggle("delivered",delivered);
+      g.classList.toggle("pending",!delivered);
+    });
+    const c=counts(idx);
+    el("#counter").textContent=`сдано: ${c.resid} ЖК · ${c.other} инфра`;
+    el("#winNote").textContent = idx<=WIN_END ? "✓ окно покупки (сдача ≤ 2 лет)" : "за пределами окна ≤2 лет — контекст траектории";
+  }
+  range.addEventListener("input",render);
+  fbox.addEventListener("change",e=>{const t=e.target.dataset.t;if(!t)return;e.target.checked?active.add(t):active.delete(t);render();});
+
+  // card
+  const card=el("#objCard");
+  function openCard(o){
+    card.classList.remove("empty");
+    const a=(u,t)=>u?`<a target="_blank" rel="noopener" href="${enc(u)}">${t}</a>`:`<a class="off">${t}</a>`;
+    card.innerHTML=`<h4>${o.name}</h4>
+      <div class="meta">${o.dev!=="—"?o.dev+" · ":""}${TYPES[o.type].l} · сдача ${o.delivery} ${confBadge(o.conf)}</div>
+      ${o.units?`<div class="row">Квартир ≈ <b>${o.units}</b> (прокси трафика)</div>`:""}
+      ${o.type==="residential"?`<div class="row">Стрит-ретейл: ${retailBadge(o)}</div>`:""}
+      ${o.price?`<div class="row">${o.price}</div>`:""}
+      ${o.notes?`<div class="row" style="color:#9fb4c6">${o.notes}</div>`:""}
+      <div class="acts">${a(o.links.project,"Сайт ЖК")}${a(o.links.sales,"Отдел продаж")}${o.links.listing?a(o.links.listing,"Предложение"):""}${a(o.links.map,"На картах")}</div>
+      <div class="src">Источник: ${o.source||"—"}</div>`;
+  }
+  function selById(id){document.querySelectorAll(".obj").forEach(g=>g.classList.toggle("sel",g.dataset.id===id));}
+  ol.addEventListener("click",e=>{const g=e.target.closest(".obj");if(!g)return;const o=OBJECTS.find(x=>x.id===g.dataset.id);if(o){openCard(o);selById(o.id);}});
+  ol.addEventListener("keydown",e=>{if(e.key!=="Enter"&&e.key!==" ")return;const g=e.target.closest(".obj");if(!g)return;e.preventDefault();const o=OBJECTS.find(x=>x.id===g.dataset.id);if(o){openCard(o);selById(o.id);}});
+
+  // play
+  let timer=null;
+  el("#play").addEventListener("click",()=>{
+    if(timer){clearInterval(timer);timer=null;el("#play").textContent="▶ Проиграть";return;}
+    if(+range.value>=+range.max)range.value=0;
+    el("#play").textContent="⏸ Пауза";
+    timer=setInterval(()=>{
+      if(+range.value>=+range.max){clearInterval(timer);timer=null;el("#play").textContent="▶ Проиграть";return;}
+      range.value=+range.value+1; render();
+    },140);
+  });
+
+  render();
+})();
+
+/* ============ NAV + REVEAL ============ */
+(function(){
+  const links=[...document.querySelectorAll('.nav a')];
+  const map={}; links.forEach(a=>map[a.getAttribute('href').slice(1)]=a);
+  const io=new IntersectionObserver(es=>{es.forEach(e=>{if(e.isIntersecting){links.forEach(l=>l.classList.remove('active'));map[e.target.id]&&map[e.target.id].classList.add('active');}});},{rootMargin:"-45% 0px -50% 0px"});
+  document.querySelectorAll('section[id]').forEach(s=>io.observe(s));
+
+  const rev=new IntersectionObserver(es=>{es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');rev.unobserve(e.target);}});},{rootMargin:"0px 0px -10% 0px"});
+  document.querySelectorAll('.reveal').forEach(r=>rev.observe(r));
+})();
+</script>
+</body>
+</html>
