@@ -121,7 +121,7 @@ h2.sec{font-size:clamp(26px,4vw,42px); margin-bottom:.3em}
 
 /* tables */
 .tbl-wrap{overflow-x:auto; margin-top:22px; border:1px solid var(--line); border-radius:var(--r)}
-table{border-collapse:collapse; width:100%; font-size:14px; background:var(--paper-2)}
+table{border-collapse:collapse; width:100%; font-size:14px; background:var(--paper-2); color:var(--text)}
 th,td{padding:10px 13px; text-align:left; border-bottom:1px solid var(--line); vertical-align:top}
 th{font-family:var(--ff-mono); font-size:11px; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); background:#efeada; position:sticky; top:0}
 .badge{font-family:var(--ff-mono); font-size:10.5px; padding:2px 7px; border-radius:6px; white-space:nowrap; font-weight:500; display:inline-block}
@@ -212,27 +212,41 @@ th{font-family:var(--ff-mono); font-size:11px; letter-spacing:.06em; text-transf
 .slide.is-active .reveal{opacity:1; transform:none}
 @media(prefers-reduced-motion:reduce){.reveal{opacity:1; transform:none; transition:none} .bld span{animation:none; opacity:.5}}
 :focus-visible{outline:2px solid var(--gold); outline-offset:2px}
-@page{size:A4 landscape; margin:10mm}
+@page{size:A4 landscape; margin:11mm}
 @media print{
   html,body{-webkit-print-color-adjust:exact; print-color-adjust:exact}
   body{overflow:visible; height:auto; background:#fff}
   .topbar,.nav-arrow,.dots{display:none!important}
   .deck{position:static; width:auto; height:auto; overflow:visible; background:transparent}
   .track{display:block; width:auto; transform:none!important}
-  .slide{width:auto; min-height:auto; height:auto; overflow:visible; page-break-after:always; break-after:page; padding:14mm 12mm}
+  /* каждый слайд начинается с новой страницы; высокий слайд свободно перетекает,
+     но внутренние блоки целые (см. break-inside:avoid ниже) */
+  .slide{width:auto; min-height:0; height:auto; overflow:visible; padding:12mm 12mm;
+    page-break-before:always; break-before:page; page-break-after:auto;}
+  .slide:first-child{page-break-before:avoid; break-before:auto}
   .slide--hero{padding:0}
-  .hero{height:auto; min-height:178mm; display:flex; align-items:center}
-  .skyline{opacity:.45}
+  .hero{height:auto; min-height:172mm; display:flex; align-items:center; page-break-inside:avoid; break-inside:avoid}
+  .skyline{opacity:.4}
   .reveal{opacity:1!important; transform:none!important}
-  .two-col{grid-template-columns:1fr 1fr}
-  .chart{height:300px}
+  /* высокие 2-колоночные раскладки складываем в 1 колонку — блоки текут линейно и режутся только между блоками */
+  .d-grid{grid-template-columns:1fr; gap:14px}
+  .two-col{grid-template-columns:1fr; gap:18px}
+  .bv-grid{grid-template-columns:1fr 1fr}
+  .chart{height:280px}
   .tbl-wrap{overflow:visible; border:1px solid var(--line)}
-  table{font-size:11px} th,td{padding:6px 8px}
-  th{position:static}
-  .d-grid{grid-template-columns:1fr 1fr}
-  .bv-grid{grid-template-columns:1fr 1fr 1fr}
+  table{font-size:10.5px} th,td{padding:5px 7px} th{position:static}
+  thead{display:table-header-group}
   a[href]{text-decoration:none}
-  tr,.card,.bv,.d-block,.kpi,.conf-legend .cl{page-break-inside:avoid; break-inside:avoid}
+  /* НИКОГДА не разрывать блок поперёк страницы */
+  .kpi,.card,.bv,.d-block,.panel,.dir,.thesis,.d-stats,.dhead,.lead,
+  .conf-legend .cl,.checklist,.roster,.bv-wrap>.bv-head,.src-list .s,
+  .two-col>div,.cmp tr,tbody tr,img,.chart{
+    page-break-inside:avoid; break-inside:avoid;
+  }
+  /* заголовок/подпись держится вместе со своим блоком */
+  h1,h2,h3,h4,h5,.eyebrow,.bv-head,.roster h4,.panel h3{
+    page-break-after:avoid; break-after:avoid;
+  }
 }
 </style>
 </head>
@@ -243,9 +257,9 @@ th{font-family:var(--ff-mono); font-size:11px; letter-spacing:.06em; text-transf
     <div class="brand"><span class="dot"></span><b>АСТАНА</b>·районы</div>
     <nav class="nav" id="nav">
       <a href="#s1">01 Задача</a><a href="#s2">02 Город</a><a href="#s3">03 Механика</a>
-      <a href="#s4">04 Есіль</a><a href="#s5">05 Нура</a><a href="#s6">06 Сарайшык</a>
-      <a href="#s7">07 Правый берег</a><a href="#s8">08 Сравнение</a><a href="#s9">09 Цена м²</a>
-      <a href="#s10">10 Источники</a>
+      <a href="#s8">04 Сравнение</a><a href="#s10">05 Проверка</a>
+      <a href="#s4">06 Есіль</a><a href="#s5">07 Нура</a><a href="#s6">08 Сарайшык</a>
+      <a href="#s7">09 Правый берег</a><a href="#s9">10 Цена м²</a>
     </nav>
     <span class="counter" id="counter"></span>
   </div>
@@ -312,16 +326,10 @@ th{font-family:var(--ff-mono); font-size:11px; letter-spacing:.06em; text-transf
     </div>
   </section>
 
-  <!-- 04-07 DISTRICTS -->
-  <section id="s4" class="slide screen--paper" data-district="esil"><div class="slide__inner" id="dsec-esil"></div></section>
-  <section id="s5" class="slide screen--alt" data-district="nura"><div class="slide__inner" id="dsec-nura"></div></section>
-  <section id="s6" class="slide screen--paper" data-district="saraishyk"><div class="slide__inner" id="dsec-saraishyk"></div></section>
-  <section id="s7" class="slide screen--alt" data-district="right"><div class="slide__inner" id="dsec-right"></div></section>
-
-  <!-- 08 COMPARISON -->
+  <!-- 04 COMPARISON (после Механики) -->
   <section id="s8" class="slide screen--dark">
     <div class="slide__inner">
-      <p class="eyebrow reveal">08 · Сравнение районов</p>
+      <p class="eyebrow reveal">04 · Сравнение районов</p>
       <h2 class="sec reveal">Качественно, без денег</h2>
       <p class="lead reveal">Не сухой балл-рейтинг, а характер каждого района: на какой он стадии, какой потенциал роста, насколько готова инфраструктура, какая цена м² и какой тип коммерции уместен. Точки = качественная оценка по совокупности ресёрча.</p>
       <div class="cmp-wrap reveal"><table class="cmp" id="cmpTable"></table></div>
@@ -329,10 +337,42 @@ th{font-family:var(--ff-mono); font-size:11px; letter-spacing:.06em; text-transf
     </div>
   </section>
 
-  <!-- 09 PRICE + ROSTER -->
+  <!-- 05 HOW TO VERIFY + SOURCES (после Сравнения) -->
+  <section id="s10" class="slide screen--dark">
+    <div class="slide__inner">
+      <p class="eyebrow reveal">05 · Как проверять + источники</p>
+      <h2 class="sec reveal">Чему верить как факту</h2>
+      <p class="lead reveal">Правило простое: предложение реально, если оно подтверждается на <b>официальном сайте застройщика</b>. Агрегатор (krisha/korter) — это повод проверить, а не доказательство. У каждого ЖК (дальше в районах и в таблице цен) стоит метка уровня:</p>
+      <div class="conf-legend reveal" id="confLegend"></div>
+      <div class="checklist reveal">
+        <h3>Чек-лист при выборе помещения</h3>
+        <ul>
+          <li>Позвонить в отдел продаж: реально ли в продаже лот нужной площади (статус «в проекте» ≠ «есть»)</li>
+          <li>Назначение помещения и допустимые виды деятельности</li>
+          <li>Отдельный вход, витрины, высота потолков, 1-я линия (а не двор)</li>
+          <li>Электромощность, вода/канализация, вентиляция под планируемый формат (магазин, кафе, услуги)</li>
+          <li>Сколько жителей в ЖК/бигвилле и рядом — это будущий пеший трафик</li>
+          <li>Срок сдачи в договоре и репутация застройщика (гарантия KHC)</li>
+          <li>Что строят рядом: школы, LRT, ТРЦ — приходящая инфраструктура</li>
+          <li>Подтвердить цену и наличие на официальном сайте, а не только на агрегаторе</li>
+        </ul>
+      </div>
+      <h3 style="margin-top:32px" class="reveal">Источники</h3>
+      <div class="src-list reveal" id="srcList"></div>
+      <div class="disc reveal" id="disc"></div>
+    </div>
+  </section>
+
+  <!-- 06-09 DISTRICTS -->
+  <section id="s4" class="slide screen--paper" data-district="esil"><div class="slide__inner" id="dsec-esil"></div></section>
+  <section id="s5" class="slide screen--alt" data-district="nura"><div class="slide__inner" id="dsec-nura"></div></section>
+  <section id="s6" class="slide screen--paper" data-district="saraishyk"><div class="slide__inner" id="dsec-saraishyk"></div></section>
+  <section id="s7" class="slide screen--alt" data-district="right"><div class="slide__inner" id="dsec-right"></div></section>
+
+  <!-- PRICE + ROSTER (слайд 10) -->
   <section id="s9" class="slide screen--paper">
     <div class="slide__inner">
-      <p class="eyebrow reveal">09 · Цена м² и ЖК с коммерцией</p>
+      <p class="eyebrow reveal">10 · Цена м² и ЖК с коммерцией</p>
       <h2 class="sec reveal">Сколько стоит коммерческий метр</h2>
       <p class="lead reveal">Только цена <b>покупки</b> за м². Слева — конкретные ЖК с известной ценой коммерции, цвет = район. Ниже — полный список ЖК: статус коммерции, цена м² и <b>уровень подтверждения</b> (официальный сайт / агрегатор), чтобы было видно, чему можно верить как факту.</p>
       <div class="two-col" style="margin-top:26px">
@@ -351,32 +391,6 @@ th{font-family:var(--ff-mono); font-size:11px; letter-spacing:.06em; text-transf
           <tbody id="rosterBody"></tbody>
         </table></div>
       </div>
-    </div>
-  </section>
-
-  <!-- 10 HOW TO VERIFY + SOURCES -->
-  <section id="s10" class="slide screen--dark">
-    <div class="slide__inner">
-      <p class="eyebrow reveal">10 · Как проверять + источники</p>
-      <h2 class="sec reveal">Чему верить как факту</h2>
-      <p class="lead reveal">Правило простое: предложение реально, если оно подтверждается на <b>официальном сайте застройщика</b>. Агрегатор (krisha/korter) — это повод проверить, а не доказательство. У каждого ЖК стоит метка уровня:</p>
-      <div class="conf-legend reveal" id="confLegend"></div>
-      <div class="checklist reveal">
-        <h3>Чек-лист при выборе помещения</h3>
-        <ul>
-          <li>Позвонить в отдел продаж: реально ли в продаже лот нужной площади (статус «в проекте» ≠ «есть»)</li>
-          <li>Назначение помещения и допустимые виды деятельности</li>
-          <li>Отдельный вход, витрины, высота потолков, 1-я линия (а не двор)</li>
-          <li>Электромощность, вода/канализация, вентиляция под планируемый формат (магазин, кафе, услуги)</li>
-          <li>Сколько жителей в ЖК/бигвилле и рядом — это будущий пеший трафик</li>
-          <li>Срок сдачи в договоре и репутация застройщика (гарантия KHC)</li>
-          <li>Что строят рядом: школы, LRT, ТРЦ — приходящая инфраструктура</li>
-          <li>Подтвердить цену и наличие на официальном сайте, а не только на агрегаторе</li>
-        </ul>
-      </div>
-      <h3 style="margin-top:32px" class="reveal">Источники</h3>
-      <div class="src-list reveal" id="srcList"></div>
-      <div class="disc reveal" id="disc"></div>
     </div>
   </section>
 
@@ -731,7 +745,7 @@ function districtHTML(id){
       <td>${verBadge(z.ver)}</td>
       <td>${lk(z.project,'Офиц.')} · ${lk(z.agg,'Карточка')}${z.listing?' · '+lk(z.listing,'Лот'):''}</td>
     </tr>`).join("");
-  const num={esil:'04',nura:'05',saraishyk:'06',right:'07'}[id];
+  const num={esil:'06',nura:'07',saraishyk:'08',right:'09'}[id];
   return `
     <p class="eyebrow reveal">${num} · Район</p>
     <div class="dhead reveal d-accent--${d.accent}">
