@@ -528,6 +528,63 @@ function badRowsHtml(rows) {
   return h;
 }
 
+// ── Детализация операций по выбранной статье ──
+// Те же фильтры, что в buildMatrix (техоперации/переводы вон, пустая статья = «Прочее»),
+// поэтому сумма-итог блока совпадает с «Итого» статьи в матрице.
+function drilldownHtml(rows) {
+  const art = state.drillArticle;
+  if (!art) return '';
+  const ops = rows.filter(r =>
+    r.activity !== 'Техническая операция' &&
+    r.section !== 'Операция' &&
+    (r.article || 'Прочее') === art &&
+    Math.abs(r.amount) >= 0.01
+  ).sort((a, b) =>
+    String(a.date).localeCompare(String(b.date)) || (a.sheetRow || 0) - (b.sheetRow || 0));
+
+  const total = ops.reduce((s, r) => s + r.amount, 0);
+  const totCls = total >= 0 ? 'sm-income' : 'sm-expense';
+
+  let h = '<div class="drill-wrap">';
+  h += '<div class="drill-head">▼ Операции: «' + escHtml(art) + '»' +
+       '<span class="drill-meta">Итого <span class="' + totCls + '">' +
+       (total >= 0 ? '+' : '−') + fmt(Math.abs(total)) + ' ₸</span> · ' +
+       ops.length + ' ' + plural(ops.length, 'запись', 'записи', 'записей') + '</span>' +
+       '<button class="drill-close" data-drill-close="1">✕ Закрыть</button></div>';
+  h += '<div class="drill-sub">№ — строка в листе «ДДС: месяц», назовите её исполнителю.</div>';
+
+  if (!ops.length) {
+    h += '<div class="dn-empty">Нет операций по этой статье за месяц</div></div>';
+    return h;
+  }
+
+  h += '<table class="drill-tbl"><thead><tr>' +
+       '<th>№</th><th>Дата</th><th>Кошелёк</th><th>Контрагент</th>' +
+       '<th>Комментарий</th><th>Сумма</th></tr></thead><tbody>';
+  ops.forEach(r => {
+    const amtCls = r.amount >= 0 ? 'sm-income' : 'sm-expense';
+    h += '<tr>' +
+      '<td class="num">' + (r.sheetRow || '') + '</td>' +
+      '<td>' + escHtml(r.date || '—') + '</td>' +
+      '<td>' + escHtml(r.wallet || '—') + '</td>' +
+      '<td>' + escHtml(r.contractor || '—') + '</td>' +
+      '<td>' + escHtml(r.comment || '—') + '</td>' +
+      '<td class="num ' + amtCls + '">' + fmt(r.amount) + '</td>' +
+    '</tr>';
+  });
+  h += '</tbody><tfoot><tr><td colspan="5">Итого</td>' +
+       '<td class="num ' + totCls + '">' + fmt(total) + '</td></tr></tfoot></table></div>';
+  return h;
+}
+
+// Русское склонение числительных: plural(2,'запись','записи','записей') → 'записи'
+function plural(n, one, few, many) {
+  const m10 = n % 10, m100 = n % 100;
+  if (m10 === 1 && m100 !== 11) return one;
+  if (m10 >= 2 && m10 <= 4 && (m100 < 10 || m100 >= 20)) return few;
+  return many;
+}
+
 function renderMatrix(data) {
   lastData = data;
   const m = buildMatrix(data);
@@ -584,6 +641,7 @@ function renderMatrix(data) {
   });
 
   h += '</tbody></table>';
+  h += drilldownHtml(data.rows);
   h += badRowsHtml(data.rows);
   box.innerHTML = h;
 }
