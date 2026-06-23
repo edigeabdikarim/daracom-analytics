@@ -1,0 +1,653 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>ДДС кофеен</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, Segoe UI, Roboto, sans-serif; color: #111827;
+         background: #F3F4F6; font-size: 13px; padding: 20px; }
+  .wrap { max-width: 1400px; margin: 0 auto; }
+  h1 { font-size: 20px; font-weight: 800; margin-bottom: 14px; }
+  .controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
+              margin-bottom: 16px; background: #fff; border: 1px solid #E5E7EB;
+              border-radius: 10px; padding: 12px; }
+  .seg { display: inline-flex; border: 1px solid #D1D5DB; border-radius: 8px; overflow: hidden; }
+  .seg button { border: none; background: #fff; padding: 9px 16px; font-size: 13px;
+                font-weight: 600; cursor: pointer; color: #6B7280; }
+  .seg button.active { background: #10B981; color: #fff; }
+  select { border: 1px solid #D1D5DB; border-radius: 8px; padding: 8px 12px;
+           font-size: 13px; font-family: inherit; cursor: pointer; }
+  .chk { display: inline-flex; align-items: center; gap: 6px; font-weight: 500; cursor: pointer; }
+  .btn { border: 1px solid #D1D5DB; background: #fff; border-radius: 8px; padding: 9px 14px;
+         font-size: 13px; font-weight: 600; cursor: pointer; font-family: inherit; }
+  .btn:hover { background: #F9FAFB; }
+  .btn.primary { background: #10B981; color: #fff; border-color: #10B981; }
+  .spacer { flex: 1; }
+  #state { padding: 40px; text-align: center; color: #9CA3AF; font-weight: 500; }
+  .hidden { display: none; }
+
+  /* Матрица — печатный стиль sprint-tbl */
+  .sprint-tbl { width: 100%; border-collapse: collapse; font-size: 13px; border: 1px solid #111;
+                background: #fff; }
+  .sprint-tbl th { background: #fff; color: #111; padding: 6px 8px; text-align: right;
+                   font-weight: 700; white-space: nowrap; border: 1px solid #111; }
+  .sprint-tbl th:first-child { text-align: left; width: 280px; }
+  .sprint-tbl th.col-wallet { width: 104px; white-space: normal; }
+  .sprint-tbl th.col-pct, .sprint-tbl td.col-pct { width: 64px; }
+  /* Закреплённая шапка при прокрутке страницы */
+  .sprint-tbl thead th { position: sticky; z-index: 2;
+                         box-shadow: inset 0 0 0 1px #111; }
+  .sprint-tbl thead tr:first-child th { top: 0; height: 30px; }
+  .sprint-tbl thead tr:nth-child(2) th { top: 30px; }
+  .sprint-tbl td { padding: 5px 8px; text-align: right; white-space: nowrap;
+                   border: 1px solid #D1D5DB; background: #fff; color: #111; }
+  .sprint-tbl td:first-child { text-align: left; }
+  .grp-income td { background: #ECFDF5; font-weight: 700; }
+  .grp-expense td { background: #FEF2F2; font-weight: 700; }
+  /* Толстая линия — отбивка подытоговых блоков разделов */
+  .grp-sec td { border-top: 3px solid #111; }
+  .art td:first-child { padding-left: 22px; color: #374151; }
+  .col-total { background: #ECFDF5 !important; font-weight: 700; width: 84px; }
+  .sm-income { color: #059669; }
+  .sm-expense { color: #DC2626; }
+  .sm-zero { color: #D1D5DB; }
+  .sm-payout { color: #B45309; }
+  .pct { color: #6B7280; }
+
+  /* Плашки итогов (как «Сводная (печать)» Daracom) */
+  .totals-bar { display: flex; border: 1px solid #111; border-radius: 6px; overflow: hidden;
+                margin-bottom: 14px; background: #fff; }
+  .total-cell { flex: 1; padding: 9px 14px; text-align: center; border-right: 1px solid #111; }
+  .total-cell:last-child { border-right: none; }
+  .total-label { font-size: 10px; color: #555; font-weight: 600; text-transform: uppercase;
+                 letter-spacing: .04em; margin-bottom: 3px; }
+  .total-value { font-size: 15px; font-weight: 700; }
+  .total-sub { font-size: 10px; color: #6B7280; font-weight: 600; margin-top: 3px; }
+
+  /* Обзор месяца — водопад + пончик */
+  .overview { display: flex; gap: 14px; margin-bottom: 16px; flex-wrap: wrap; }
+  .ov-card { flex: 1; min-width: 340px; background: #fff; border: 1px solid #111;
+             border-radius: 8px; padding: 12px 16px; }
+  .ov-h { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em;
+          color: #444; margin-bottom: 14px; }
+
+  /* Водопад «Поток денег» */
+  .wf { display: flex; flex-direction: column; gap: 10px; }
+  .wf-row { display: flex; align-items: center; gap: 10px; }
+  .wf-label { width: 150px; font-size: 12px; font-weight: 600; color: #374151;
+              text-align: right; flex-shrink: 0; }
+  .wf-track { position: relative; flex: 1; height: 22px; background: #F9FAFB;
+              border: 1px solid #F3F4F6; border-radius: 4px; }
+  .wf-bar { position: absolute; top: 0; height: 20px; border-radius: 3px; }
+  .wf-sales { background: #059669; }   /* продажи — заработано */
+  .wf-dep   { background: #2563EB; }   /* поступления — внесено владельцами/кредиты */
+  .wf-exp { background: #DC2626; }
+  .wf-pay { background: #B45309; }
+  .wf-cf-pos { background: #059669; }
+  .wf-cf-neg { background: #DC2626; }
+  .wf-zero { position: absolute; top: -3px; height: 28px; width: 1px; background: #9CA3AF; }
+  .wf-val { width: 104px; font-size: 12px; font-weight: 700; text-align: right; flex-shrink: 0;
+            font-variant-numeric: tabular-nums; }
+  /* Кликабельные строки потока денег — переключают пончик справа */
+  .wf-click { cursor: pointer; border-radius: 5px; }
+  .wf-click:hover { background: #F3F4F6; }
+  .wf-active { background: #EFF6FF; }
+  .wf-active .wf-label { font-weight: 800; color: #111; }
+  .wf-active .wf-label::before { content: '▸ '; color: #2563EB; }
+  .wf-hint { margin-top: 10px; font-size: 10px; color: #9CA3AF; }
+
+  /* Пончик «Куда ушли деньги» */
+  .dn { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+  .dn-svg { width: 150px; height: 150px; flex-shrink: 0; }
+  .dn-c1 { font-size: 10px; fill: #6B7280; font-weight: 600; }
+  .dn-c2 { font-size: 13px; fill: #111; font-weight: 800; }
+  .dn-legend { flex: 1; min-width: 200px; display: flex; flex-direction: column; gap: 6px; }
+  .dn-leg { display: flex; align-items: center; gap: 8px; font-size: 12px; }
+  .dn-dot { width: 11px; height: 11px; border-radius: 2px; flex-shrink: 0; }
+  .dn-name { flex: 1; color: #374151; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .dn-pct { font-weight: 700; color: #111; width: 36px; text-align: right;
+            font-variant-numeric: tabular-nums; }
+  .dn-sum { color: #6B7280; width: 84px; text-align: right; font-variant-numeric: tabular-nums; }
+  .dn-empty { color: #9CA3AF; font-size: 12px; }
+
+  /* Таблица некачественных записей */
+  .bad-wrap { margin-top: 24px; }
+  .bad-title { font-size: 14px; font-weight: 800; color: #B91C1C; margin-bottom: 4px; }
+  .bad-sub { font-size: 11px; color: #6B7280; margin-bottom: 8px; }
+  .bad-tbl { width: 100%; border-collapse: collapse; font-size: 12px;
+             border: 1px solid #B91C1C; background: #fff; }
+  .bad-tbl th { background: #FEF2F2; color: #7F1D1D; padding: 6px 8px; text-align: left;
+                font-weight: 700; border: 1px solid #FCA5A5; white-space: nowrap; }
+  .bad-tbl td { padding: 5px 8px; border: 1px solid #FCA5A5; color: #111; vertical-align: top; }
+  .bad-tbl td.num { text-align: right; white-space: nowrap; font-weight: 700; }
+  .bad-reason { color: #B91C1C; font-weight: 600; }
+  .bad-ok { margin-top: 24px; color: #059669; font-weight: 600; }
+
+  /* Кликабельные строки статей — открывают детализацию операций */
+  .art-click { cursor: pointer; }
+  .art-click:hover td { background: #F3F4F6; }
+  .art-active td { background: #EFF6FF !important; }
+  .art-active td:first-child { font-weight: 700; color: #111; }
+  .art-active td:first-child::before { content: '▸ '; color: #2563EB; }
+
+  /* Блок детализации операций по статье */
+  .drill-wrap { margin-top: 20px; }
+  .drill-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap;
+                font-size: 14px; font-weight: 800; color: #1D4ED8; margin-bottom: 4px; }
+  .drill-meta { font-size: 12px; font-weight: 600; color: #374151; }
+  .drill-close { margin-left: auto; border: 1px solid #D1D5DB; background: #fff;
+                 border-radius: 6px; padding: 4px 10px; font-size: 12px; font-weight: 600;
+                 cursor: pointer; font-family: inherit; color: #6B7280; }
+  .drill-close:hover { background: #F9FAFB; }
+  .drill-sub { font-size: 11px; color: #6B7280; margin-bottom: 8px; }
+  .drill-tbl { width: 100%; border-collapse: collapse; font-size: 12px;
+               border: 1px solid #1D4ED8; background: #fff; }
+  .drill-tbl th { background: #EFF6FF; color: #1E3A8A; padding: 6px 8px; text-align: left;
+                  font-weight: 700; border: 1px solid #BFDBFE; white-space: nowrap; }
+  .drill-tbl td { padding: 5px 8px; border: 1px solid #BFDBFE; color: #111; vertical-align: top; }
+  .drill-tbl td.num { text-align: right; white-space: nowrap; font-weight: 700; }
+  .drill-tbl tfoot td { font-weight: 800; background: #F8FAFC; }
+
+  @media print {
+    /* Печатать фоновые цвета: иначе полосы водопада, точки легенды и фоны
+       разделов матрицы пропадают (браузер по умолчанию их не печатает). */
+    * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+    body { background: #fff; padding: 0; }
+    .controls { display: none; }
+    h1 { font-size: 14px; }
+    .sprint-tbl thead th { position: static; box-shadow: none; }
+    .wf-hint { display: none; }
+    .overview { break-inside: avoid; }
+    .ov-card { break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1 id="title">ДДС кофеен</h1>
+
+  <div class="controls">
+    <div class="seg" id="cafeSeg">
+      <button data-cafe="terrenkur" class="active">Терренкур</button>
+      <button data-cafe="dostyk">Достык</button>
+    </div>
+    <select id="monthSel"></select>
+    <label class="chk"><input type="checkbox" id="hideZeros" checked /> Скрыть нулевые</label>
+    <div class="spacer"></div>
+    <button class="btn" id="refreshBtn">🔄 Обновить данные</button>
+    <button class="btn primary" id="printBtn">🖨 Печать</button>
+  </div>
+
+  <div id="state">Загрузка…</div>
+  <div id="matrix" class="hidden"></div>
+</div>
+
+<script>
+const GAS_URL = 'https://script.google.com/macros/s/AKfycbwsRWRrECd8Yfh4F2MzI0gE4LcRm6dq8FG1XiT0SQ41TMkI895nevWD8r2ym0I0P8avcw/exec';
+const CACHE_TTL_MS = 30 * 60 * 1000;
+const MONTH_NAMES = ['Январь','Февраль','Март','Апрель','Май','Июнь',
+  'Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
+
+let state = {
+  cafe: 'terrenkur',
+  month: new Date().getMonth() + 1,
+  hideZeros: true,
+  donutMode: 'expense',   // expense | revenue | payout — что показывает пончик
+  drillArticle: null      // имя статьи с раскрытым списком операций (null = свёрнуто)
+};
+let lastData = null;
+
+// ── Форматирование ──
+function fmt(n) {
+  const r = Math.round(n);
+  return r.toLocaleString('ru-RU').replace(/\u00A0|\u202F/g, ' ');
+}
+function escHtml(s) {
+  return String(s).replace(/[&<>"]/g, c =>
+    ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;' }[c]));
+}
+
+// ── Загрузка с кэшем ──
+function cacheKey(cafe, month) { return 'cafes_dds_' + cafe + '_' + month; }
+
+async function loadData(cafe, month, force) {
+  const key = cacheKey(cafe, month);
+  if (!force) {
+    const raw = localStorage.getItem(key);
+    if (raw) {
+      try {
+        const c = JSON.parse(raw);
+        if (c && c.ts && Date.now() - c.ts < CACHE_TTL_MS) return c.data;
+      } catch (e) {}
+    }
+  }
+  const url = GAS_URL + '?cafe=' + encodeURIComponent(cafe) + '&month=' + month;
+  const resp = await fetch(url, { method: 'GET', redirect: 'follow' });
+  if (!resp.ok) throw new Error('HTTP ' + resp.status);
+  const j = await resp.json();
+  if (!j.ok) throw new Error(j.error || 'Ошибка GAS');
+  try { localStorage.setItem(key, JSON.stringify({ ts: Date.now(), data: j.data })); } catch (e) {}
+  return j.data;
+}
+
+// ── Расчёт матрицы (вся математика здесь) ──
+function buildMatrix(data) {
+  // Кошельки: безнал сверху, нал ниже; внутри — порядок из настроек.
+  const wallets = data.wallets.slice().sort((a, b) =>
+    (a.type === b.type) ? 0 : (a.type === 'безнал' ? -1 : 1));
+
+  // Мета по статьям + порядок.
+  const artMeta = {};
+  const order = [];
+  data.articles.forEach(a => { if (!artMeta[a.name]) { artMeta[a.name] = a; order.push(a.name); } });
+
+  // Агрегация: cell[article][wallet] = сумма. Переводы исключаем.
+  const cell = {};
+  data.rows.forEach(r => {
+    if (r.activity === 'Техническая операция') return;
+    if (r.section === 'Операция') return;
+    const art = r.article || 'Прочее';
+    if (!cell[art]) cell[art] = {};
+    cell[art][r.wallet] = (cell[art][r.wallet] || 0) + r.amount;
+  });
+
+  // Статьи без описания в справочнике (встретились в строках) — добавить в конец.
+  Object.keys(cell).forEach(name => {
+    if (!artMeta[name]) {
+      artMeta[name] = { name, section: 'Прочее', isIncome: false };
+      order.push(name);
+    }
+  });
+
+  // Группировка по разделам. Тип раздела = тип первой его статьи в порядке листа.
+  const sectionsOrder = [];
+  const sectionMap = {};
+  order.forEach(name => {
+    const m = artMeta[name];
+    if (!sectionMap[m.section]) {
+      sectionMap[m.section] = { name: m.section, isIncome: m.isIncome, articles: [] };
+      sectionsOrder.push(m.section);
+    }
+    const byWallet = {};
+    let total = 0;
+    wallets.forEach(w => {
+      const v = (cell[name] && cell[name][w.name]) || 0;
+      byWallet[w.name] = v; total += v;
+    });
+    sectionMap[m.section].articles.push({ name, byWallet, total });
+  });
+
+  // Классификация разделов по корзинам — по ИМЕНИ раздела (надёжнее isIncome
+  // первой статьи: разделы «Финансирование»/«ОС» начинаются с приходной статьи
+  // и ошибочно метились бы как доход).
+  //   revenue — Итоговая выручка и база для %: Продажи + Поступления (вклады).
+  //   payout  — «Выдано владельцам»: раздел Платежи (Дивиденды + Выдано…).
+  //   expense — всё остальное (Прямые/Адм./Зарплаты/Налоги/ОС/Финансирование/
+  //             Вклады=выдача займов/Прочее и любой новый раздел по умолчанию).
+  const REVENUE_SECTIONS = ['Продажи', 'Поступления'];
+  const PAYOUT_SECTIONS = ['Платежи'];
+  const bucketOf = name =>
+    REVENUE_SECTIONS.includes(name) ? 'revenue' :
+    PAYOUT_SECTIONS.includes(name) ? 'payout' : 'expense';
+  const BUCKET_ORDER = { revenue: 0, expense: 1, payout: 2 };
+
+  // Технический раздел «Операция» (переводы между счетами) исключаем целиком —
+  // его строки уже отфильтрованы, но статьи из справочника создают пустую группу.
+  const groups = sectionsOrder.map(s => sectionMap[s]).filter(g => g.name !== 'Операция');
+  groups.forEach(g => { g.bucket = bucketOf(g.name); });
+  // Порядок блоков: Выручка → Расходы → Выдано владельцам (стабильно внутри корзины).
+  groups.sort((a, b) => BUCKET_ORDER[a.bucket] - BUCKET_ORDER[b.bucket]);
+
+  // Подытоги.
+  groups.forEach(g => {
+    g.subtotals = {};
+    wallets.forEach(w => {
+      g.subtotals[w.name] = g.articles.reduce((s, a) => s + (a.byWallet[w.name] || 0), 0);
+    });
+    g.subtotalTotal = g.articles.reduce((s, a) => s + a.total, 0);
+  });
+
+  const sumBucket = b => groups.filter(g => g.bucket === b)
+    .reduce((s, g) => s + g.subtotalTotal, 0);
+  const sectionTotal = name => {
+    const g = groups.find(gr => gr.name === name);
+    return g ? g.subtotalTotal : 0;
+  };
+
+  const salesTotal = sectionTotal('Продажи');       // Выручка − Возвраты
+  const depositsTotal = sectionTotal('Поступления'); // вклады + прочие фин.
+  const revenueTotal = sumBucket('revenue');         // Итоговая выручка = база %
+  const expensesTotal = sumBucket('expense');        // отрицательное
+  const payoutTotal = sumBucket('payout');           // отрицательное
+  const netCF = revenueTotal + expensesTotal + payoutTotal;
+
+  return { wallets, groups, salesTotal, depositsTotal,
+           revenueTotal, expensesTotal, payoutTotal, netCF };
+}
+
+// ── Рендер ──
+function cellHtml(v) {
+  if (Math.abs(v) < 0.01) return '<span class="sm-zero">—</span>';
+  return '<span class="' + (v > 0 ? 'sm-income' : 'sm-expense') + '">' + fmt(v) + '</span>';
+}
+function pctHtml(v, base) {
+  if (!base || Math.abs(v) < 0.01) return '<span class="sm-zero">—</span>';
+  return '<span class="pct">' + (Math.abs(v) / base * 100).toFixed(1) + '%</span>';
+}
+function totalsBarHtml(m) {
+  const f = n => fmt(Math.abs(n)) + ' ₸';
+  const netCls = m.netCF >= 0 ? 'sm-income' : 'sm-expense';
+  return '<div class="totals-bar">' +
+    '<div class="total-cell"><div class="total-label">Итоговая выручка</div>' +
+      '<div class="total-value sm-income">+' + f(m.revenueTotal) + '</div>' +
+      '<div class="total-sub">Продажи ' + f(m.salesTotal) +
+        ' · Вклады ' + f(m.depositsTotal) + '</div></div>' +
+    '<div class="total-cell"><div class="total-label">Итого расходов</div>' +
+      '<div class="total-value sm-expense">−' + f(m.expensesTotal) + '</div></div>' +
+    '<div class="total-cell"><div class="total-label">Выдано владельцам</div>' +
+      '<div class="total-value sm-payout">−' + f(m.payoutTotal) + '</div></div>' +
+    '<div class="total-cell"><div class="total-label">Чистый CF</div>' +
+      '<div class="total-value ' + netCls + '">' +
+        (m.netCF >= 0 ? '+' : '−') + f(m.netCF) + '</div></div>' +
+  '</div>';
+}
+
+// Контрастная категориальная палитра (Tableau-10) — соседние сегменты различимы.
+const DONUT_PAL = ['#4E79A7', '#F28E2B', '#E15759', '#76B7B2', '#59A14F',
+                   '#B07AA1', '#EDC948', '#FF9DA7', '#9C755F', '#BAB0AC'];
+// Режимы пончика: что показываем при клике по строкам водопада.
+const DONUT_MODES = {
+  expense: { header: 'Куда ушли деньги',     center: 'Расходы' },
+  revenue: { header: 'Из чего выручка',      center: 'Выручка' },
+  payout:  { header: 'Выдано — по статьям',  center: 'Выдано' }
+};
+
+// Состав сегментов пончика под режим: расходы — по разделам; выручка и выдано —
+// по статьям (детализация). Берём только положительный вклад (для пирога).
+function donutSegments(m, mode) {
+  if (mode === 'revenue') {
+    // По статьям дохода. Контр-статьи (Возвраты, отрицательные) вычитаем из
+    // наибольшей положительной статьи их раздела — так дольки сходятся в
+    // подытог раздела и в Итоговую выручку, как блок «Продажи» в таблице.
+    const segs = [];
+    m.groups.filter(g => g.bucket === 'revenue').forEach(g => {
+      const pos = g.articles.filter(a => a.total > 0.01).map(a => ({ name: a.name, val: a.total }));
+      const negSum = g.articles.reduce((s, a) => s + (a.total < 0 ? a.total : 0), 0);
+      if (pos.length && negSum < 0) {
+        pos.sort((a, b) => b.val - a.val);
+        pos[0].val = Math.max(pos[0].val + negSum, 0); // negSum < 0 → уменьшаем
+      }
+      pos.forEach(p => { if (p.val > 0.01) segs.push(p); });
+    });
+    return segs.sort((a, b) => b.val - a.val);
+  }
+  if (mode === 'payout') {
+    const segs = [];
+    m.groups.filter(g => g.bucket === 'payout').forEach(g =>
+      g.articles.forEach(a => {
+        if (Math.abs(a.total) > 0.01) segs.push({ name: a.name, val: Math.abs(a.total) });
+      }));
+    return segs.sort((a, b) => b.val - a.val);
+  }
+  return m.groups
+    .filter(g => g.bucket === 'expense' && Math.abs(g.subtotalTotal) >= 0.01)
+    .map(g => ({ name: g.name, val: Math.abs(g.subtotalTotal) }))
+    .sort((a, b) => b.val - a.val);
+}
+
+function donutSvg(segs, centerLabel) {
+  const total = segs.reduce((s, c) => s + c.val, 0);
+  const divisor = total || 1;
+  const R = 52, CX = 75, CY = 75, SW = 26, C = 2 * Math.PI * R;
+  let acc = 0, arcs = '', legend = '';
+  if (!segs.length) {
+    arcs = '<circle cx="75" cy="75" r="52" fill="none" stroke="#E5E7EB" stroke-width="26"></circle>';
+    legend = '<div class="dn-empty">Нет данных за месяц</div>';
+  }
+  segs.forEach((c, i) => {
+    const frac = c.val / divisor;
+    const col = DONUT_PAL[i % DONUT_PAL.length];
+    const seg = (frac * C).toFixed(2), gap = (C - frac * C).toFixed(2);
+    const rot = (acc * 360 - 90).toFixed(2);
+    arcs += '<circle cx="' + CX + '" cy="' + CY + '" r="' + R + '" fill="none" stroke="' + col +
+      '" stroke-width="' + SW + '" stroke-dasharray="' + seg + ' ' + gap +
+      '" transform="rotate(' + rot + ' ' + CX + ' ' + CY + ')"></circle>';
+    legend += '<div class="dn-leg"><span class="dn-dot" style="background:' + col + '"></span>' +
+      '<span class="dn-name">' + escHtml(c.name) + '</span>' +
+      '<span class="dn-pct">' + (frac * 100).toFixed(0) + '%</span>' +
+      '<span class="dn-sum">' + fmt(c.val) + '</span></div>';
+    acc += frac;
+  });
+  return '<div class="dn"><svg viewBox="0 0 150 150" class="dn-svg">' + arcs +
+    '<text x="75" y="70" text-anchor="middle" class="dn-c1">' + escHtml(centerLabel) + '</text>' +
+    '<text x="75" y="88" text-anchor="middle" class="dn-c2">' + fmt(total) + '</text>' +
+    '</svg><div class="dn-legend">' + legend + '</div></div>';
+}
+
+// ── Обзор месяца: водопад «Поток денег» + переключаемый пончик ──
+// Водопад — горизонтальные плавающие полосы на общей шкале:
+// Продажи (0→продажи) ▸ Поступления (стек до выручки) ▸ Расходы (шаг вниз) ▸
+// Выдано (шаг вниз, может уйти за 0) ▸ Чистый CF (итог от 0).
+// Клик по строке Продажи/Поступления/Расходы/Выдано переключает пончик справа.
+function overviewHtml(m) {
+  const f = n => fmt(Math.abs(n));
+  const sales = m.salesTotal, dep = m.depositsTotal;
+  const rev = m.revenueTotal, exp = m.expensesTotal, pay = m.payoutTotal, cf = m.netCF;
+  const r1 = rev + exp;   // остаток после расходов
+  const r2 = r1 + pay;    // = netCF
+  // Шкала учитывает ВСЕ опорные точки (в т.ч. положительные промежуточные).
+  const stops = [0, sales, rev, r1, r2, cf];
+  const domMax = Math.max.apply(null, stops);
+  const domMin = Math.min.apply(null, stops);
+  const span = (domMax - domMin) || 1;
+  const x = v => (v - domMin) / span * 100;
+  const mode = state.donutMode || 'expense';
+
+  // [label, from, to, colorClass, value, donutMode|null]
+  const steps = [
+    ['Продажи', 0, sales, 'wf-sales', sales, 'revenue'],
+    ['Поступления', sales, rev, 'wf-dep', dep, 'revenue'],
+    ['Расходы', r1, rev, 'wf-exp', exp, 'expense'],
+    ['Выдано владельцам', r2, r1, 'wf-pay', pay, 'payout'],
+    ['Чистый CF', Math.min(0, cf), Math.max(0, cf), cf >= 0 ? 'wf-cf-pos' : 'wf-cf-neg', cf, null]
+  ];
+  let wf = '<div class="wf">';
+  steps.forEach(([label, from, to, cls, val, dm]) => {
+    const left = x(Math.min(from, to));
+    const w = Math.abs(val) < 0.01 ? 0 : Math.max(Math.abs(x(to) - x(from)), 0.6);
+    const active = dm && dm === mode;
+    wf += '<div class="wf-row' + (dm ? ' wf-click' : '') + (active ? ' wf-active' : '') + '"' +
+        (dm ? ' data-donut="' + dm + '"' : '') + '>' +
+      '<div class="wf-label">' + escHtml(label) + '</div>' +
+      '<div class="wf-track">' +
+        (w > 0 ? '<div class="wf-bar ' + cls + '" style="left:' + left.toFixed(2) +
+          '%;width:' + w.toFixed(2) + '%"></div>' : '') +
+        '<div class="wf-zero" style="left:' + x(0).toFixed(2) + '%"></div>' +
+      '</div>' +
+      '<div class="wf-val ' + (val >= 0 ? 'sm-income' : 'sm-expense') + '">' +
+        (val >= 0 ? '+' : '−') + f(val) + '</div>' +
+    '</div>';
+  });
+  wf += '</div>';
+  wf += '<div class="wf-hint">Клик по строке выручки / расходов / выдано → меняет диаграмму справа</div>';
+
+  const md = DONUT_MODES[mode] || DONUT_MODES.expense;
+  const donut = donutSvg(donutSegments(m, mode), md.center);
+
+  return '<div class="overview">' +
+    '<div class="ov-card"><div class="ov-h">Поток денег</div>' + wf + '</div>' +
+    '<div class="ov-card"><div class="ov-h">' + escHtml(md.header) + '</div>' + donut + '</div></div>';
+}
+
+// ── Детектор некачественных записей ──
+// Запись плоха, если у операции (сумма≠0) пусто хотя бы одно обязательное поле,
+// ИЛИ знак суммы не сходится с типом (Выбытие должно быть <0, Поступление >0).
+// Пустые поля Тип/Направл/Вид д-ти = формула VLOOKUP не сработала (нет статьи,
+// статья не из справочника, или формулу удалили).
+function detectBadRows(rows) {
+  const REQ = [['date','Дата'], ['wallet','Кошелёк'], ['bizDirection','Напр.бизнеса'],
+               ['article','Статья'], ['type','Тип'], ['section','Раздел'], ['activity','Вид д-ти']];
+  const empty = v => v === '' || v === null || v === undefined;
+  const bad = [];
+  rows.forEach(r => {
+    if (Math.abs(r.amount) < 0.01) return; // не операция (пустая строка)
+    const reasons = [];
+    const miss = REQ.filter(([k]) => empty(r[k])).map(([, l]) => l);
+    if (miss.length) reasons.push('нет: ' + miss.join(', '));
+    if (r.type === 'Выбытие' && r.amount > 0) reasons.push('Выбытие, но сумма «+» (забыт минус?)');
+    if (r.type === 'Поступление' && r.amount < 0) reasons.push('Поступление, но сумма «−»');
+    if (reasons.length) bad.push({ r, reasons });
+  });
+  return bad;
+}
+function badRowsHtml(rows) {
+  const bad = detectBadRows(rows);
+  if (!bad.length) return '<div class="bad-ok">✓ Некачественных записей не найдено</div>';
+  const sum = bad.reduce((s, b) => s + b.r.amount, 0);
+  let h = '<div class="bad-wrap">';
+  h += '<div class="bad-title">⚠️ Некачественные записи — ' + bad.length +
+       ' шт. на сумму ' + fmt(sum) + ' ₸</div>';
+  h += '<div class="bad-sub">Не заполнено обязательное поле или знак суммы не совпадает с типом. ' +
+       '№ — строка в листе «ДДС: месяц» для исправления.</div>';
+  h += '<table class="bad-tbl"><thead><tr>' +
+       '<th>№</th><th>Дата</th><th>Кошелёк</th><th>Комментарий</th>' +
+       '<th>Сумма</th><th>Что не так</th></tr></thead><tbody>';
+  bad.forEach(({ r, reasons }) => {
+    h += '<tr>' +
+      '<td>' + (r.sheetRow || '') + '</td>' +
+      '<td>' + escHtml(r.date || '—') + '</td>' +
+      '<td>' + escHtml(r.wallet || '—') + '</td>' +
+      '<td>' + escHtml(r.comment || r.contractor || '') + '</td>' +
+      '<td class="num">' + fmt(r.amount) + '</td>' +
+      '<td class="bad-reason">' + escHtml(reasons.join('; ')) + '</td>' +
+    '</tr>';
+  });
+  h += '</tbody></table></div>';
+  return h;
+}
+
+function renderMatrix(data) {
+  lastData = data;
+  const m = buildMatrix(data);
+  const { wallets, groups, revenueTotal } = m;
+  const box = document.getElementById('matrix');
+
+  if (!data.rows.length) {
+    box.innerHTML = '<div id="state">Нет данных за ' +
+      escHtml(MONTH_NAMES[state.month - 1]) + '</div>';
+    return;
+  }
+
+  const nb = wallets.filter(w => w.type === 'безнал').length;
+  const nc = wallets.length - nb;
+
+  let h = totalsBarHtml(m);
+  h += overviewHtml(m);
+  h += '<table class="sprint-tbl"><thead><tr>';
+  h += '<th rowspan="2">Статья</th>';
+  h += '<th rowspan="2" class="col-total">Итого</th>';
+  h += '<th rowspan="2" class="col-pct" title="Доля от итоговой выручки (Выручка − Возвраты). Только для расходов.">% выр.</th>';
+  if (nb) h += '<th colspan="' + nb + '">Безналичные</th>';
+  if (nc) h += '<th colspan="' + nc + '">Наличные</th>';
+  h += '</tr><tr>';
+  wallets.forEach(w => { h += '<th class="col-wallet">' + escHtml(w.name) + '</th>'; });
+  h += '</tr></thead><tbody>';
+
+  groups.forEach(g => {
+    const nz = g.articles.filter(a => Math.abs(a.total) >= 0.01);
+    if (state.hideZeros && nz.length === 0 && Math.abs(g.subtotalTotal) < 0.01) return;
+
+    const isExp = g.bucket === 'expense';
+    h += '<tr class="grp-sec ' + (g.bucket === 'revenue' ? 'grp-income' : 'grp-expense') + '">';
+    h += '<td>' + escHtml(g.bucket === 'payout' ? 'Выдано владельцам (' + g.name + ')' : g.name) + '</td>';
+    h += '<td class="col-total">' + cellHtml(g.subtotalTotal) + '</td>';
+    h += '<td class="col-pct">' +
+      (isExp ? pctHtml(g.subtotalTotal, revenueTotal) : '<span class="sm-zero">—</span>') +
+      '</td>';
+    wallets.forEach(w => { h += '<td>' + cellHtml(g.subtotals[w.name]) + '</td>'; });
+    h += '</tr>';
+
+    const arts = state.hideZeros ? nz : g.articles;
+    arts.forEach(a => {
+      const active = state.drillArticle === a.name;
+      h += '<tr class="art art-click' + (active ? ' art-active' : '') +
+           '" data-article="' + escHtml(a.name) + '"><td>' + escHtml(a.name) + '</td>';
+      h += '<td class="col-total">' + cellHtml(a.total) + '</td>';
+      h += '<td class="col-pct">' +
+        (isExp ? pctHtml(a.total, revenueTotal) : '<span class="sm-zero">—</span>') +
+        '</td>';
+      wallets.forEach(w => { h += '<td>' + cellHtml(a.byWallet[w.name]) + '</td>'; });
+      h += '</tr>';
+    });
+  });
+
+  h += '</tbody></table>';
+  h += badRowsHtml(data.rows);
+  box.innerHTML = h;
+}
+
+// ── Оркестрация ──
+async function refresh(force) {
+  const stateEl = document.getElementById('state');
+  const box = document.getElementById('matrix');
+  stateEl.textContent = 'Загрузка…';
+  stateEl.classList.remove('hidden');
+  box.classList.add('hidden');
+  document.getElementById('title').textContent =
+    'ДДС · ' + (state.cafe === 'dostyk' ? 'Достык' : 'Терренкур') +
+    ' · ' + MONTH_NAMES[state.month - 1] + ' ' + new Date().getFullYear();
+  try {
+    const data = await loadData(state.cafe, state.month, force);
+    renderMatrix(data);
+    stateEl.classList.add('hidden');
+    box.classList.remove('hidden');
+  } catch (e) {
+    stateEl.textContent = 'Ошибка: ' + e.message;
+  }
+}
+
+// ── Инициализация ──
+function init() {
+  const sel = document.getElementById('monthSel');
+  for (let m = 1; m <= 12; m++) {
+    const o = document.createElement('option');
+    o.value = m; o.textContent = MONTH_NAMES[m - 1];
+    if (m === state.month) o.selected = true;
+    sel.appendChild(o);
+  }
+  sel.addEventListener('change', () => { state.month = parseInt(sel.value, 10); refresh(false); });
+
+  document.getElementById('cafeSeg').addEventListener('click', e => {
+    const btn = e.target.closest('button[data-cafe]');
+    if (!btn) return;
+    state.cafe = btn.dataset.cafe;
+    document.querySelectorAll('#cafeSeg button').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    refresh(false);
+  });
+
+  document.getElementById('hideZeros').addEventListener('change', e => {
+    state.hideZeros = e.target.checked;
+    if (lastData) renderMatrix(lastData); else refresh(false);
+  });
+
+  // Клик по строке водопада — переключение режима пончика (без перезапроса).
+  document.getElementById('matrix').addEventListener('click', e => {
+    const row = e.target.closest('.wf-click');
+    if (!row || !lastData) return;
+    state.donutMode = row.dataset.donut;
+    renderMatrix(lastData);
+  });
+
+  document.getElementById('refreshBtn').addEventListener('click', () => refresh(true));
+  document.getElementById('printBtn').addEventListener('click', () => window.print());
+
+  refresh(false);
+}
+
+init();
+</script>
+</body>
+</html>
