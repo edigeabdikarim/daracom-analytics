@@ -190,6 +190,19 @@ const CACHE_TTL_MS = 30 * 60 * 1000;
 const MONTH_NAMES = ['Январь','Февраль','Март','Апрель','Май','Июнь',
   'Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
 
+// Стартовые остатки кошельков на НАЧАЛО 01.05.2026 (= конец 30.04.2026).
+// ВРЕМЕННО 1000 по каждому — заменить на реальные значения по кошелькам.
+const ANCHOR_YMD = 20260501;          // момент якоря (начало дня)
+const ANCHOR_PREV_YMD = 20260430;     // конец предыдущего дня = тот же момент
+const WALLET_ANCHORS = {
+  terrenkur: { 'ИП Филатов б/н Kaspi': 1000, 'ИП Филатов б/н Халык': 1000,
+               'Касса Cream нал.': 1000, 'Дима Ф. нал.': 1000,
+               'Рауан М. нал.': 1000, 'Регина нал.': 1000 },
+  dostyk:    { 'ИП Мекебай б/н Kaspi': 1000, 'ИП Мекебай б/н Халык': 1000,
+               'Касса CreamWine нал.': 1000, 'Дмитрий В. нал.': 1000,
+               'Рауан М. нал.': 1000, 'Регина нал.': 1000 }
+};
+
 let state = {
   cafe: 'terrenkur',
   month: new Date().getMonth() + 1,
@@ -207,6 +220,28 @@ function fmt(n) {
 function escHtml(s) {
   return String(s).replace(/[&<>"]/g, c =>
     ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;' }[c]));
+}
+
+// ── Утилиты дат для остатков ──
+// "ДД.ММ.ГГГГ" → число ГГГГММДД для сравнения дат.
+function ymd(s) {
+  const m = String(s).match(/^(\d{2})\.(\d{2})\.(\d{4})$/);
+  if (!m) return 0;
+  return parseInt(m[3] + m[2] + m[1], 10);
+}
+function lastDayOfMonthYmd(year, month) {
+  const d = new Date(year, month, 0).getDate();   // month 1..12, день 0 след.месяца
+  return year * 10000 + month * 100 + d;
+}
+function todayYmd() {
+  const t = new Date();
+  return t.getFullYear() * 10000 + (t.getMonth() + 1) * 100 + t.getDate();
+}
+// [a..b] включительно; если a>b — пустой массив.
+function range(a, b) {
+  const out = [];
+  for (let i = a; i <= b; i++) out.push(i);
+  return out;
 }
 
 // ── Загрузка с кэшем ──
@@ -230,6 +265,38 @@ async function loadData(cafe, month, force) {
   if (!j.ok) throw new Error(j.error || 'Ошибка GAS');
   try { localStorage.setItem(key, JSON.stringify({ ts: Date.now(), data: j.data })); } catch (e) {}
   return j.data;
+}
+
+// ── Ядро остатков: остаток каждого кошелька кафе на КОНЕЦ дня dnum (ГГГГММДД) ──
+// Физический баланс: суммируем ВСЕ строки кошелька (включая переводы).
+// Якорь привязан к началу 01.05.2026: вперёд (дата в [01.05..dnum]) прибавляем,
+// назад (дата в (dnum..30.04]) вычитаем.
+async function balanceEndOfDay(cafe, dnum) {
+  const anchors = WALLET_ANCHORS[cafe] || {};
+  const bal = {};
+  Object.keys(anchors).forEach(w => { bal[w] = anchors[w]; });
+
+  const dMonth = Math.floor((dnum % 10000) / 100);   // 1..12
+  const months = (dnum >= ANCHOR_YMD) ? range(5, dMonth) : range(dMonth, 4);
+
+  function contrib(row) {
+    const ry = ymd(row.date);
+    if (ry >= ANCHOR_YMD && ry <= dnum) return row.amount;        // вперёд
+    if (ry > dnum && ry <= ANCHOR_PREV_YMD) return -row.amount;   // назад
+    return 0;
+  }
+  let earliest = null;
+  for (const mo of months) {
+    let data;
+    try { data = await loadData(cafe, mo, false); } catch (e) { continue; }
+    data.rows.forEach(r => {
+      const ry = ymd(r.date);
+      if (ry && (earliest === null || ry < earliest)) earliest = ry;
+      if (bal[r.wallet] === undefined) return;       // кошелёк не из якоря — пропускаем
+      bal[r.wallet] += contrib(r);
+    });
+  }
+  return { bal, earliest };
 }
 
 // ── Расчёт матрицы (вся математика здесь) ──
