@@ -648,6 +648,7 @@ function renderMatrix(data) {
 
 // ── Оркестрация ──
 async function refresh(force) {
+  state.drillArticle = null;   // новый набор данных — сворачиваем детализацию
   const stateEl = document.getElementById('state');
   const box = document.getElementById('matrix');
   stateEl.textContent = 'Загрузка…';
@@ -691,12 +692,24 @@ function init() {
     if (lastData) renderMatrix(lastData); else refresh(false);
   });
 
-  // Клик по строке водопада — переключение режима пончика (без перезапроса).
+  // Клики внутри матрицы: водопад → пончик; статья → детализация; ✕ → закрыть.
   document.getElementById('matrix').addEventListener('click', e => {
-    const row = e.target.closest('.wf-click');
-    if (!row || !lastData) return;
-    state.donutMode = row.dataset.donut;
-    renderMatrix(lastData);
+    if (!lastData) return;
+
+    const wf = e.target.closest('.wf-click');
+    if (wf) { state.donutMode = wf.dataset.donut; renderMatrix(lastData); return; }
+
+    if (e.target.closest('[data-drill-close]')) {
+      state.drillArticle = null; renderMatrix(lastData); return;
+    }
+
+    const art = e.target.closest('.art-click');
+    if (art) {
+      const name = art.dataset.article;
+      state.drillArticle = (state.drillArticle === name) ? null : name;
+      renderMatrix(lastData);
+      return;
+    }
   });
 
   document.getElementById('refreshBtn').addEventListener('click', () => refresh(true));
