@@ -171,7 +171,7 @@
 
   /* Поле страницы: правый край таблицы не должен попадать в непечатаемую зону
      принтера (иначе крайняя правая линия обрезается). Печатать с полями Default. */
-  @page { margin: 10mm; }
+  @page { margin: 10mm; size: landscape; }
 
   @media print {
     /* Печатать фоновые цвета: иначе полосы водопада, точки легенды и фоны
@@ -195,6 +195,23 @@
     .drill-wrap { break-before: page; }
     /* Некачественные записи — целиком; на новую страницу, только если не влезают. */
     .bad-wrap { break-inside: avoid; }
+
+    /* ── Раскладка матрицы для печати ──────────────────────────────────────
+       На экране таблица рассчитана на ~1400px; на печатной странице (особенно
+       портрет ~718px) фикс-блок 490px (Статья+Итого+%выр) сжимает кошельки до
+       ~38px и nowrap-числа налезают друг на друга («каша»). Поэтому в печати:
+       альбом, ужатый фикс-блок (кошелькам — остаток), меньше шрифт/паддинг,
+       перенос чисел вместо наложения. Инлайн-width у <col> переопределяется
+       только селектором с !important. */
+    .wrap { padding-left: 6mm; padding-right: 6mm; } /* боковой запас виден даже при «Поля: Нет» */
+    .sprint-tbl { font-size: 11px; }
+    .sprint-tbl th, .sprint-tbl td { padding: 3px 5px; }
+    .sprint-tbl colgroup col:first-child    { width: 170px !important; } /* Статья */
+    .sprint-tbl colgroup col:nth-child(2)   { width: 86px  !important; } /* Итого  */
+    .sprint-tbl colgroup col:nth-child(3)   { width: 44px  !important; } /* % выр  */
+    .sprint-tbl colgroup col:nth-child(n+4) { width: auto  !important; } /* кошельки делят остаток */
+    .sprint-tbl td:nth-child(n+4) { white-space: normal; }               /* перенос, а не наложение */
+    .total-sub { white-space: normal; }                                  /* подпись плашки не подрезается */
   }
 </style>
 </head>
@@ -273,6 +290,9 @@ function ymd(s) {
   return parseInt(m[3] + m[2] + m[1], 10);
 }
 function lastDayOfMonthYmd(year, month) {
+  if (month < 1) {                 // month-1==0 (январь): «конец прошлого декабря»
+    return year * 10000 + 100;     // сентинел ГГГГ0100: dMonth=1 ⇒ range(1,4), оборот янв–апр вычитается из якоря
+  }
   const d = new Date(year, month, 0).getDate();   // month 1..12, день 0 след.месяца
   return year * 10000 + month * 100 + d;
 }
@@ -335,7 +355,7 @@ async function balanceEndOfDay(cafe, dnum) {
     data.rows.forEach(r => {
       const ry = ymd(r.date);
       if (ry && (earliest === null || ry < earliest)) earliest = ry;
-      if (bal[r.wallet] === undefined) return;       // кошелёк не из якоря — пропускаем
+      if (bal[r.wallet] === undefined) bal[r.wallet] = 0; // кошелёк не из якоря — стартуем с 0, но учитываем движение
       bal[r.wallet] += contrib(r);
     });
   }
@@ -417,10 +437,11 @@ function buildMatrix(data) {
     }
     const byWallet = {};
     let total = 0;
-    wallets.forEach(w => {
-      const v = (cell[name] && cell[name][w.name]) || 0;
-      byWallet[w.name] = v; total += v;
-    });
+    const src = cell[name] || {};
+    wallets.forEach(w => { byWallet[w.name] = (src[w.name] || 0); });
+    // total — по ВСЕМ ключам ячейки (вкл. неизвестные/пустые кошельки), чтобы Итого статьи
+    // совпадало с Итого блока детализации (там сумма по всем строкам статьи).
+    Object.keys(src).forEach(k => { total += (src[k] || 0); });
     sectionMap[m.section].articles.push({ name, byWallet, total });
   });
 
@@ -490,9 +511,11 @@ function totalsBarHtml(m) {
       '<div class="total-sub">Продажи ' + f(m.salesTotal) +
         ' · Вклады ' + f(m.depositsTotal) + '</div></div>' +
     '<div class="total-cell"><div class="total-label">Итого расходов</div>' +
-      '<div class="total-value sm-expense">−' + f(m.expensesTotal) + '</div></div>' +
+      '<div class="total-value ' + (m.expensesTotal >= 0 ? 'sm-income' : 'sm-expense') + '">' +
+        (m.expensesTotal >= 0 ? '+' : '−') + f(m.expensesTotal) + '</div></div>' +
     '<div class="total-cell"><div class="total-label">Выдано владельцам</div>' +
-      '<div class="total-value sm-payout">−' + f(m.payoutTotal) + '</div></div>' +
+      '<div class="total-value ' + (m.payoutTotal >= 0 ? 'sm-income' : 'sm-payout') + '">' +
+        (m.payoutTotal >= 0 ? '+' : '−') + f(m.payoutTotal) + '</div></div>' +
     '<div class="total-cell"><div class="total-label">Чистый CF</div>' +
       '<div class="total-value ' + netCls + '">' +
         (m.netCF >= 0 ? '+' : '−') + f(m.netCF) + '</div></div>' +
@@ -521,8 +544,14 @@ function donutSegments(m, mode) {
       const pos = g.articles.filter(a => a.total > 0.01).map(a => ({ name: a.name, val: a.total }));
       const negSum = g.articles.reduce((s, a) => s + (a.total < 0 ? a.total : 0), 0);
       if (pos.length && negSum < 0) {
+        // Каскад возвратов по убыванию: Σ долек = max(Σpos + negSum, 0) = подытогу раздела.
         pos.sort((a, b) => b.val - a.val);
-        pos[0].val = Math.max(pos[0].val + negSum, 0); // negSum < 0 → уменьшаем
+        let rem = -negSum;                 // остаток возвратов к распределению
+        for (const p of pos) {
+          const cut = Math.min(p.val, rem);
+          p.val -= cut; rem -= cut;
+          if (rem <= 0) break;
+        }
       }
       pos.forEach(p => { if (p.val > 0.01) segs.push(p); });
     });
@@ -772,7 +801,7 @@ function arbBalancesHtml(a) {
     ? '<div class="bal-note">До первых данных кафе операций нет — остаток принят равным якорю.</div>' : '';
   return '<div class="bal-card">' +
     '<div class="bal-h">Остаток на конец дня' +
-      '<input type="date" class="bal-date" id="balDate" value="' + escHtml(state.balanceDate) + '"></div>' +
+      '<input type="date" class="bal-date" id="balDate" min="2026-01-01" max="2026-12-31" value="' + escHtml(state.balanceDate) + '"></div>' +
     '<table class="bal-tbl"><thead><tr><th>Кошелёк</th><th>Остаток</th></tr></thead><tbody>' +
     rows + '</tbody></table>' + note + '</div>';
 }
