@@ -559,20 +559,21 @@ function drilldownHtml(rows) {
   }
 
   h += '<table class="drill-tbl"><thead><tr>' +
-       '<th>№</th><th>Дата</th><th>Кошелёк</th><th>Контрагент</th>' +
+       '<th>№</th><th>Дата</th><th>Статья</th><th>Кошелёк</th><th>Контрагент</th>' +
        '<th>Комментарий</th><th>Сумма</th></tr></thead><tbody>';
   ops.forEach(r => {
     const amtCls = r.amount >= 0 ? 'sm-income' : 'sm-expense';
     h += '<tr>' +
       '<td class="num">' + (r.sheetRow || '') + '</td>' +
       '<td>' + escHtml(r.date || '—') + '</td>' +
+      '<td>' + escHtml(r.article || 'Прочее') + '</td>' +
       '<td>' + escHtml(r.wallet || '—') + '</td>' +
       '<td>' + escHtml(r.contractor || '—') + '</td>' +
       '<td>' + escHtml(r.comment || '—') + '</td>' +
       '<td class="num ' + amtCls + '">' + fmt(r.amount) + '</td>' +
     '</tr>';
   });
-  h += '</tbody><tfoot><tr><td colspan="5">Итого</td>' +
+  h += '</tbody><tfoot><tr><td colspan="6">Итого</td>' +
        '<td class="num ' + totCls + '">' + fmt(total) + '</td></tr></tfoot></table></div>';
   return h;
 }
