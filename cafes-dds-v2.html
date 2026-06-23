@@ -208,9 +208,16 @@ let state = {
   month: new Date().getMonth() + 1,
   hideZeros: true,
   donutMode: 'expense',   // expense | revenue | payout — что показывает пончик
-  drillArticle: null      // имя статьи с раскрытым списком операций (null = свёрнуто)
+  drillArticle: null,     // имя статьи с раскрытым списком операций (null = свёрнуто)
+  balanceDate: (function () {
+    const t = new Date();
+    const p = n => String(n).padStart(2, '0');
+    return t.getFullYear() + '-' + p(t.getMonth() + 1) + '-' + p(t.getDate());
+  })()                    // дата для блока «остаток на произвольный день» (ГГГГ-ММ-ДД)
 };
 let lastData = null;
+let lastBalances = null;     // данные помесячного блока остатков
+let lastArbBalances = null;  // данные блока произвольной даты
 
 // ── Форматирование ──
 function fmt(n) {
@@ -297,6 +304,41 @@ async function balanceEndOfDay(cafe, dnum) {
     });
   }
   return { bal, earliest };
+}
+
+// Кошельки кафе в порядке отображения: безнал сверху, затем нал.
+function walletsOrdered(data) {
+  return data.wallets.slice().sort((a, b) =>
+    (a.type === b.type) ? 0 : (a.type === 'безнал' ? -1 : 1));
+}
+
+// Помесячный блок: остатки на начало (= конец последнего дня прошлого месяца)
+// и на конец/сегодня (для текущего месяца).
+async function computeMonthly(cafe, month, year) {
+  const startD = lastDayOfMonthYmd(year, month - 1); // конец прошлого месяца
+  const today = todayYmd();
+  const isCurrent = (month === (new Date().getMonth() + 1)) && (year === new Date().getFullYear());
+  const endD = isCurrent ? today : lastDayOfMonthYmd(year, month);
+
+  const startRes = await balanceEndOfDay(cafe, startD);
+  const endRes = await balanceEndOfDay(cafe, endD);
+  const data = await loadData(cafe, month, false);
+
+  const p = n => String(n).padStart(2, '0');
+  const td = new Date();
+  const endLabel = isCurrent
+    ? 'сегодня (' + p(td.getDate()) + '.' + p(td.getMonth() + 1) + ')'
+    : 'конец';
+  return { wallets: walletsOrdered(data), start: startRes.bal, end: endRes.bal,
+           isCurrent, endLabel };
+}
+
+// Блок «остаток на произвольный день»: остаток всех кошельков на конец дня dnum.
+async function computeArb(cafe, dnum) {
+  const res = await balanceEndOfDay(cafe, dnum);
+  const data = await loadData(cafe, state.month, false); // для списка кошельков
+  const beforeData = res.earliest !== null && dnum < res.earliest;
+  return { wallets: walletsOrdered(data), bal: res.bal, beforeData, dnum };
 }
 
 // ── Расчёт матрицы (вся математика здесь) ──
