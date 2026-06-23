@@ -150,6 +150,24 @@
   .drill-tbl td.num { text-align: right; white-space: nowrap; font-weight: 700; }
   .drill-tbl tfoot td { font-weight: 800; background: #F8FAFC; }
 
+  /* Блоки остатков по кошелькам */
+  .bal-wrap { margin: 0 0 16px; display: flex; gap: 14px; flex-wrap: wrap; }
+  .bal-card { flex: 1; min-width: 340px; background: #fff; border: 1px solid #111;
+              border-radius: 8px; padding: 12px 16px; }
+  .bal-h { font-size: 11px; font-weight: 700; text-transform: uppercase;
+           letter-spacing: .05em; color: #444; margin-bottom: 10px; }
+  .bal-date { font-size: 12px; font-family: inherit; border: 1px solid #D1D5DB;
+              border-radius: 6px; padding: 4px 8px; margin-left: 8px; }
+  .bal-tbl { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .bal-tbl th, .bal-tbl td { padding: 4px 8px; border-bottom: 1px solid #EEE; }
+  .bal-tbl th { text-align: right; color: #6B7280; font-weight: 700; }
+  .bal-tbl th:first-child { text-align: left; }
+  .bal-tbl td { text-align: right; font-variant-numeric: tabular-nums; }
+  .bal-tbl td:first-child { text-align: left; color: #374151; }
+  .bal-sec td { font-weight: 700; color: #111; background: #F9FAFB; }
+  .bal-total td { font-weight: 800; border-top: 2px solid #111; border-bottom: none; }
+  .bal-note { margin-top: 8px; font-size: 11px; color: #B45309; }
+
   @media print {
     /* Печатать фоновые цвета: иначе полосы водопада, точки легенды и фоны
        разделов матрицы пропадают (браузер по умолчанию их не печатает). */
@@ -695,6 +713,52 @@ function plural(n, one, few, many) {
   return many;
 }
 
+// Помесячный блок остатков: Кошелёк · На начало · Конец/Сегодня (без Δ).
+function balancesHtml(b) {
+  if (!b) return '';
+  const nb = b.wallets.filter(w => w.type === 'безнал');
+  const nc = b.wallets.filter(w => w.type === 'нал');
+  let startSum = 0, endSum = 0;
+  const rowFor = w => {
+    const s = b.start[w.name] || 0, e = b.end[w.name] || 0;
+    startSum += s; endSum += e;
+    return '<tr><td>' + escHtml(w.name) + '</td>' +
+      '<td>' + fmt(s) + '</td><td>' + fmt(e) + '</td></tr>';
+  };
+  let rows = '';
+  if (nb.length) { rows += '<tr class="bal-sec"><td colspan="3">Безналичные</td></tr>'; nb.forEach(w => rows += rowFor(w)); }
+  if (nc.length) { rows += '<tr class="bal-sec"><td colspan="3">Наличные</td></tr>'; nc.forEach(w => rows += rowFor(w)); }
+  rows += '<tr class="bal-total"><td>ИТОГО</td><td>' + fmt(startSum) + '</td><td>' + fmt(endSum) + '</td></tr>';
+  return '<div class="bal-card">' +
+    '<div class="bal-h">Остатки по кошелькам · на начало → ' + escHtml(b.endLabel) + '</div>' +
+    '<table class="bal-tbl"><thead><tr><th>Кошелёк</th><th>На начало</th><th>' +
+      (b.isCurrent ? 'Сегодня' : 'Конец') + '</th></tr></thead><tbody>' +
+    rows + '</tbody></table></div>';
+}
+
+// Блок «остаток на произвольный день»: поле даты + остаток на конец дня.
+function arbBalancesHtml(a) {
+  if (!a) return '';
+  const nb = a.wallets.filter(w => w.type === 'безнал');
+  const nc = a.wallets.filter(w => w.type === 'нал');
+  let sum = 0;
+  const rowFor = w => {
+    const v = a.bal[w.name] || 0; sum += v;
+    return '<tr><td>' + escHtml(w.name) + '</td><td>' + fmt(v) + '</td></tr>';
+  };
+  let rows = '';
+  if (nb.length) { rows += '<tr class="bal-sec"><td colspan="2">Безналичные</td></tr>'; nb.forEach(w => rows += rowFor(w)); }
+  if (nc.length) { rows += '<tr class="bal-sec"><td colspan="2">Наличные</td></tr>'; nc.forEach(w => rows += rowFor(w)); }
+  rows += '<tr class="bal-total"><td>ИТОГО</td><td>' + fmt(sum) + '</td></tr>';
+  const note = a.beforeData
+    ? '<div class="bal-note">До первых данных кафе операций нет — остаток принят равным якорю.</div>' : '';
+  return '<div class="bal-card">' +
+    '<div class="bal-h">Остаток на конец дня' +
+      '<input type="date" class="bal-date" id="balDate" value="' + escHtml(state.balanceDate) + '"></div>' +
+    '<table class="bal-tbl"><thead><tr><th>Кошелёк</th><th>Остаток</th></tr></thead><tbody>' +
+    rows + '</tbody></table>' + note + '</div>';
+}
+
 function renderMatrix(data) {
   lastData = data;
   const m = buildMatrix(data);
@@ -711,6 +775,7 @@ function renderMatrix(data) {
   const nc = wallets.length - nb;
 
   let h = totalsBarHtml(m);
+  h += '<div class="bal-wrap">' + balancesHtml(lastBalances) + arbBalancesHtml(lastArbBalances) + '</div>';
   h += overviewHtml(m);
   h += '<table class="sprint-tbl"><thead><tr>';
   h += '<th rowspan="2">Статья</th>';
