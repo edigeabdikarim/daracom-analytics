@@ -29,14 +29,14 @@
   .hidden { display: none; }
 
   /* Матрица — печатный стиль sprint-tbl */
+  /* table-layout:fixed — ширины задаём через <colgroup> в renderMatrix; кошельковые
+     столбцы делят остаток поровну (в т.ч. при скрытии пустых). */
   .sprint-tbl { width: 100%; border-collapse: collapse; font-size: 13px; border: 1px solid #111;
-                background: #fff; }
+                background: #fff; table-layout: fixed; }
   .sprint-tbl th { background: #fff; color: #111; padding: 6px 8px; text-align: right;
                    font-weight: 700; white-space: nowrap; border: 1px solid #111; }
-  .sprint-tbl th:first-child { text-align: left; width: 280px; }
-  /* Без фикс-ширины: при скрытии пустых столбцов оставшиеся равномерно расширяются. */
-  .sprint-tbl th.col-wallet { min-width: 72px; white-space: normal; }
-  .sprint-tbl th.col-pct, .sprint-tbl td.col-pct { width: 64px; }
+  .sprint-tbl th:first-child { text-align: left; white-space: normal; }
+  .sprint-tbl th.col-wallet { white-space: normal; }
   /* Закреплённая шапка при прокрутке страницы */
   .sprint-tbl thead th { position: sticky; z-index: 2;
                          box-shadow: inset 0 0 0 1px #111; }
@@ -44,13 +44,13 @@
   .sprint-tbl thead tr:nth-child(2) th { top: 30px; }
   .sprint-tbl td { padding: 5px 8px; text-align: right; white-space: nowrap;
                    border: 1px solid #D1D5DB; background: #fff; color: #111; }
-  .sprint-tbl td:first-child { text-align: left; }
+  .sprint-tbl td:first-child { text-align: left; white-space: normal; }
   .grp-income td { background: #ECFDF5; font-weight: 700; }
   .grp-expense td { background: #FEF2F2; font-weight: 700; }
   /* Толстая линия — отбивка подытоговых блоков разделов */
   .grp-sec td { border-top: 3px solid #111; }
   .art td:first-child { padding-left: 22px; color: #374151; }
-  .col-total { background: #ECFDF5 !important; font-weight: 700; width: 84px; }
+  .col-total { background: #ECFDF5 !important; font-weight: 700; }
   .sm-income { color: #059669; }
   .sm-expense { color: #DC2626; }
   .sm-zero { color: #D1D5DB; }
@@ -169,6 +169,10 @@
   .bal-total td { font-weight: 800; border-top: 2px solid #111; border-bottom: none; }
   .bal-note { margin-top: 8px; font-size: 11px; color: #B45309; }
 
+  /* Поле страницы: правый край таблицы не должен попадать в непечатаемую зону
+     принтера (иначе крайняя правая линия обрезается). Печатать с полями Default. */
+  @page { margin: 10mm; }
+
   @media print {
     /* Печатать фоновые цвета: иначе полосы водопада, точки легенды и фоны
        разделов матрицы пропадают (браузер по умолчанию их не печатает). */
@@ -184,9 +188,9 @@
     .bal-card { break-inside: avoid; }
     /* Группа статей не рвётся между страницами — уезжает целиком. */
     .grp-body { break-inside: avoid; }
-    /* Крайняя правая линия таблицы (теряется при коллапсе границ на печати). */
-    .sprint-tbl { border-right: 1px solid #111; }
-    .sprint-tbl th:last-child, .sprint-tbl td:last-child { border-right: 1px solid #111; }
+    /* Крайняя правая линия таблицы. При коллапсе границ побеждает граница ЯЧЕЙКИ,
+       поэтому тёмную линию задаём именно последним ячейкам (и потолще для надёжности). */
+    .sprint-tbl th:last-child, .sprint-tbl td:last-child { border-right: 2px solid #111 !important; }
     /* Детализация операций по статье — всегда с новой страницы. */
     .drill-wrap { break-before: page; }
     /* Некачественные записи — целиком; на новую страницу, только если не влезают. */
@@ -803,7 +807,13 @@ function renderMatrix(data) {
   let h = totalsBarHtml(m);
   h += '<div class="bal-wrap">' + balancesHtml(lastBalances) + arbBalancesHtml(lastArbBalances) + '</div>';
   h += overviewHtml(m);
-  h += '<table class="sprint-tbl"><thead><tr>';
+  // Ширины колонок через colgroup (table-layout:fixed):
+  // Статья 308px (+10%), Итого 118px (+40%), % выр 64px; кошельки делят остаток поровну.
+  let cg = '<colgroup><col style="width:308px"><col style="width:118px"><col style="width:64px">';
+  const wcss = 'calc((100% - 490px) / ' + wallets.length + ')';
+  wallets.forEach(() => { cg += '<col style="width:' + wcss + '">'; });
+  cg += '</colgroup>';
+  h += '<table class="sprint-tbl">' + cg + '<thead><tr>';
   h += '<th rowspan="2">Статья</th>';
   h += '<th rowspan="2" class="col-total">Итого</th>';
   h += '<th rowspan="2" class="col-pct" title="Доля от итоговой выручки (Выручка − Возвраты). Только для расходов.">% выр.</th>';
