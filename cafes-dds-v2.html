@@ -179,6 +179,8 @@
     .wf-hint { display: none; }
     .overview { break-inside: avoid; }
     .ov-card { break-inside: avoid; }
+    .bal-date { display: none; }
+    .bal-card { break-inside: avoid; }
   }
 </style>
 </head>
@@ -834,6 +836,10 @@ async function refresh(force) {
     ' · ' + MONTH_NAMES[state.month - 1] + ' ' + new Date().getFullYear();
   try {
     const data = await loadData(state.cafe, state.month, force);
+    const year = new Date().getFullYear();
+    lastBalances = await computeMonthly(state.cafe, state.month, year);
+    const dnum = parseInt(state.balanceDate.replace(/-/g, ''), 10);
+    lastArbBalances = await computeArb(state.cafe, dnum);
     renderMatrix(data);
     stateEl.classList.add('hidden');
     box.classList.remove('hidden');
@@ -885,6 +891,16 @@ function init() {
       renderMatrix(lastData);
       return;
     }
+  });
+
+  // Смена даты в блоке «остаток на произвольный день» — пересчёт только блока 2.
+  document.getElementById('matrix').addEventListener('change', async e => {
+    const inp = e.target.closest('#balDate');
+    if (!inp || !lastData) return;
+    state.balanceDate = inp.value;
+    const dnum = parseInt(state.balanceDate.replace(/-/g, ''), 10);
+    lastArbBalances = await computeArb(state.cafe, dnum);
+    renderMatrix(lastData);
   });
 
   document.getElementById('refreshBtn').addEventListener('click', () => refresh(true));
