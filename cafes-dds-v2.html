@@ -34,7 +34,8 @@
   .sprint-tbl th { background: #fff; color: #111; padding: 6px 8px; text-align: right;
                    font-weight: 700; white-space: nowrap; border: 1px solid #111; }
   .sprint-tbl th:first-child { text-align: left; width: 280px; }
-  .sprint-tbl th.col-wallet { width: 104px; white-space: normal; }
+  /* Без фикс-ширины: при скрытии пустых столбцов оставшиеся равномерно расширяются. */
+  .sprint-tbl th.col-wallet { min-width: 72px; white-space: normal; }
   .sprint-tbl th.col-pct, .sprint-tbl td.col-pct { width: 64px; }
   /* Закреплённая шапка при прокрутке страницы */
   .sprint-tbl thead th { position: sticky; z-index: 2;
@@ -183,6 +184,9 @@
     .bal-card { break-inside: avoid; }
     /* Группа статей не рвётся между страницами — уезжает целиком. */
     .grp-body { break-inside: avoid; }
+    /* Крайняя правая линия таблицы (теряется при коллапсе границ на печати). */
+    .sprint-tbl { border-right: 1px solid #111; }
+    .sprint-tbl th:last-child, .sprint-tbl td:last-child { border-right: 1px solid #111; }
     /* Детализация операций по статье — всегда с новой страницы. */
     .drill-wrap { break-before: page; }
     /* Некачественные записи — целиком; на новую страницу, только если не влезают. */
@@ -201,6 +205,7 @@
     </div>
     <select id="monthSel"></select>
     <label class="chk"><input type="checkbox" id="hideZeros" checked /> Скрыть нулевые</label>
+    <label class="chk"><input type="checkbox" id="hideEmptyWallets" checked /> Скрыть пустые кошельки</label>
     <div class="spacer"></div>
     <button class="btn" id="refreshBtn">🔄 Обновить данные</button>
     <button class="btn primary" id="printBtn">🖨 Печать</button>
@@ -233,6 +238,7 @@ let state = {
   cafe: 'terrenkur',
   month: new Date().getMonth() + 1,
   hideZeros: true,
+  hideEmptyWallets: true,  // скрывать столбцы кошельков без операций в матрице
   donutMode: 'expense',   // expense | revenue | payout — что показывает пончик
   drillArticle: null,     // имя статьи с раскрытым списком операций (null = свёрнуто)
   balanceDate: (function () {
@@ -770,7 +776,8 @@ function arbBalancesHtml(a) {
 function renderMatrix(data) {
   lastData = data;
   const m = buildMatrix(data);
-  const { wallets, groups, revenueTotal } = m;
+  const { groups, revenueTotal } = m;
+  const allWallets = m.wallets;
   const box = document.getElementById('matrix');
 
   if (!data.rows.length) {
@@ -778,6 +785,17 @@ function renderMatrix(data) {
       escHtml(MONTH_NAMES[state.month - 1]) + '</div>';
     return;
   }
+
+  // «Пустой» кошелёк = нет ненулевых ячеек по статьям (Σ|ячейки| ≈ 0).
+  // Считаем по статьям, чтобы взаимозачёт +/− не спрятал активный кошелёк.
+  const walletAbs = {};
+  allWallets.forEach(w => { walletAbs[w.name] = 0; });
+  groups.forEach(g => g.articles.forEach(a =>
+    allWallets.forEach(w => { walletAbs[w.name] += Math.abs(a.byWallet[w.name] || 0); })));
+  let wallets = state.hideEmptyWallets
+    ? allWallets.filter(w => walletAbs[w.name] >= 0.01)
+    : allWallets;
+  if (!wallets.length) wallets = allWallets;   // защита: не прячем всё
 
   const nb = wallets.filter(w => w.type === 'безнал').length;
   const nc = wallets.length - nb;
@@ -879,6 +897,11 @@ function init() {
 
   document.getElementById('hideZeros').addEventListener('change', e => {
     state.hideZeros = e.target.checked;
+    if (lastData) renderMatrix(lastData); else refresh(false);
+  });
+
+  document.getElementById('hideEmptyWallets').addEventListener('change', e => {
+    state.hideEmptyWallets = e.target.checked;
     if (lastData) renderMatrix(lastData); else refresh(false);
   });
 
