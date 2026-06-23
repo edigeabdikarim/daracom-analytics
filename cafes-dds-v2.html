@@ -181,6 +181,12 @@
     .ov-card { break-inside: avoid; }
     .bal-date { display: none; }
     .bal-card { break-inside: avoid; }
+    /* Группа статей не рвётся между страницами — уезжает целиком. */
+    .grp-body { break-inside: avoid; }
+    /* Детализация операций по статье — всегда с новой страницы. */
+    .drill-wrap { break-before: page; }
+    /* Некачественные записи — целиком; на новую страницу, только если не влезают. */
+    .bad-wrap { break-inside: avoid; }
   }
 </style>
 </head>
@@ -787,12 +793,14 @@ function renderMatrix(data) {
   if (nc) h += '<th colspan="' + nc + '">Наличные</th>';
   h += '</tr><tr>';
   wallets.forEach(w => { h += '<th class="col-wallet">' + escHtml(w.name) + '</th>'; });
-  h += '</tr></thead><tbody>';
+  h += '</tr></thead>';
 
   groups.forEach(g => {
     const nz = g.articles.filter(a => Math.abs(a.total) >= 0.01);
     if (state.hideZeros && nz.length === 0 && Math.abs(g.subtotalTotal) < 0.01) return;
 
+    // Каждая группа — отдельный <tbody>, чтобы в печати не рвалась между страницами.
+    h += '<tbody class="grp-body">';
     const isExp = g.bucket === 'expense';
     h += '<tr class="grp-sec ' + (g.bucket === 'revenue' ? 'grp-income' : 'grp-expense') + '">';
     h += '<td>' + escHtml(g.bucket === 'payout' ? 'Выдано владельцам (' + g.name + ')' : g.name) + '</td>';
@@ -815,9 +823,10 @@ function renderMatrix(data) {
       wallets.forEach(w => { h += '<td>' + cellHtml(a.byWallet[w.name]) + '</td>'; });
       h += '</tr>';
     });
+    h += '</tbody>';
   });
 
-  h += '</tbody></table>';
+  h += '</table>';
   h += drilldownHtml(data.rows);
   h += badRowsHtml(data.rows);
   box.innerHTML = h;
