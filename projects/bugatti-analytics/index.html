@@ -167,6 +167,12 @@
     td.wrap-cell{white-space:normal;max-width:250px}
     .homeCard.teal:hover{border-color:rgba(20,184,166,.4)}.homeCard.teal::before{background:linear-gradient(90deg,transparent,rgba(20,184,166,.25),transparent)}
     .homeCard.amber:hover{border-color:rgba(245,158,11,.4)}.homeCard.amber::before{background:linear-gradient(90deg,transparent,rgba(245,158,11,.25),transparent)}
+    .ecom-store{cursor:pointer}
+    .ecom-store:hover{background:rgba(255,255,255,.03)}
+    .ecom-detail td{background:rgba(245,158,11,.04);border-left:2px solid #f59e0b}
+    .ecom-day{display:flex;justify-content:space-between;font-size:11px;color:var(--muted2);text-transform:uppercase;padding:6px 4px;border-bottom:1px solid var(--stroke)}
+    .ecom-item{display:flex;justify-content:space-between;padding:4px;font-size:12.5px}
+    .ecom-flag-100{color:#f59e0b}.ecom-flag-50{color:#60a5fa}
     .btn.accent-teal{border-color:rgba(20,184,166,.4);background:linear-gradient(135deg,rgba(20,184,166,.28),rgba(20,184,166,.10))}
     .toggleBtn.active.teal{border-color:rgba(20,184,166,.35);background:linear-gradient(135deg,rgba(20,184,166,.28),rgba(20,184,166,.14))}
     .toggleBtn.teal{border-color:rgba(20,184,166,.2)}
@@ -416,6 +422,7 @@ function wireUI(){
   $("tabDaily").onclick=function(){activeView="daily";renderSales()};$("tabMonthly").onclick=function(){activeView="monthly";renderSales()};
   [$("yearSel"),$("monthSel"),$("storeSel")].forEach(function(e){e.onchange=renderSales});
   [$("staffYearSel"),$("staffMonthSel"),$("staffStoreSel")].forEach(function(e){e.onchange=renderStaff});
+  $("ecomBody").addEventListener("click",function(e){var tr=e.target.closest&&e.target.closest("tr.ecom-store");if(!tr)return;toggleEcomStore(Number(tr.getAttribute("data-i")),tr);});
 
   $("financeYearSel").onchange=function(){syncFinanceMonthOpts();saveFinanceFilters();renderFinance()};
   $("financeMonthSel").onchange=function(){saveFinanceFilters();renderFinance()};
@@ -725,6 +732,27 @@ function renderEcom(){
   $("ecomEmpty").style.display="none";
   $("ecomBody").innerHTML=ecomStoreRowsHtml(rep);
   $("pageEcom")._rep=rep;
+}
+function ecomItemHtml(it){
+  var has100=it.flags.indexOf(100)>=0,has50=it.flags.indexOf(50)>=0;
+  var flag=has100&&has50?'<span class="ecom-flag-100">100%</span>+<span class="ecom-flag-50">50%</span>'
+    :has50?'<span class="ecom-flag-50">50%</span>':'<span class="ecom-flag-100">100%</span>';
+  var note=has50&&it.full!==it.online?' <span class="muted" style="font-weight:400">(чек '+money(it.full)+')</span>':'';
+  return '<div class="ecom-item"><span>'+esc(it.check)+' · '+esc(it.cats)+' · <span class="muted">'+esc(it.sellers)+'</span> '+flag+'</span><b>'+money(it.online)+note+'</b></div>';
+}
+function toggleEcomStore(i,tr){
+  var nx=tr.nextElementSibling;
+  if(nx&&nx.classList.contains("ecom-detail")){nx.parentNode.removeChild(nx);return}
+  var rep=$("pageEcom")._rep;if(!rep||!rep.rows[i])return;
+  var r=rep.rows[i];
+  var inner=r.detail.map(function(d){
+    return '<div class="ecom-day"><span>'+esc(d.dateLabel)+'</span><span>онлайн '+money(d.online)+' · '+intF(d.checks)+' чек(ов)</span></div>'
+      +d.items.map(ecomItemHtml).join("");
+  }).join("");
+  var row=document.createElement("tr");
+  row.className="ecom-detail";
+  row.innerHTML='<td colspan="6"><div style="padding:4px 0 8px 12px">'+inner+'</div></td>';
+  tr.parentNode.insertBefore(row,tr.nextSibling);
 }
 
 // ====== RENDER FINANCE ======
