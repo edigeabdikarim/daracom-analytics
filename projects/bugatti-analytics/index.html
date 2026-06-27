@@ -166,6 +166,7 @@
     .matrix-total{font-weight:800!important;background:var(--surface2)!important}
     td.wrap-cell{white-space:normal;max-width:250px}
     .homeCard.teal:hover{border-color:rgba(20,184,166,.4)}.homeCard.teal::before{background:linear-gradient(90deg,transparent,rgba(20,184,166,.25),transparent)}
+    .homeCard.amber:hover{border-color:rgba(245,158,11,.4)}.homeCard.amber::before{background:linear-gradient(90deg,transparent,rgba(245,158,11,.25),transparent)}
     .btn.accent-teal{border-color:rgba(20,184,166,.4);background:linear-gradient(135deg,rgba(20,184,166,.28),rgba(20,184,166,.10))}
     .toggleBtn.active.teal{border-color:rgba(20,184,166,.35);background:linear-gradient(135deg,rgba(20,184,166,.28),rgba(20,184,166,.14))}
     .toggleBtn.teal{border-color:rgba(20,184,166,.2)}
@@ -205,8 +206,7 @@
     .dashNote{border:1px solid var(--stroke);background:var(--surface);border-radius:var(--radius);padding:14px 18px;font-size:12px;color:var(--muted);margin-bottom:16px;line-height:1.6}
     .dashNote strong{color:var(--text)}
     .homeGrid5{display:grid;grid-template-columns:repeat(2,1fr);gap:16px;margin-top:32px}
-    .homeGrid5 .homeCard:nth-child(5){grid-column:1/-1}
-    @media(max-width:900px){.wrap{padding:16px}.homeGrid,.homeGrid5{grid-template-columns:1fr}.grid{grid-template-columns:repeat(2,1fr)}.top{flex-direction:column;align-items:flex-start}h1{font-size:22px}.tabs{padding:8px 16px 12px}.homeGrid5 .homeCard:nth-child(5){grid-column:auto}}
+    @media(max-width:900px){.wrap{padding:16px}.homeGrid,.homeGrid5{grid-template-columns:1fr}.grid{grid-template-columns:repeat(2,1fr)}.top{flex-direction:column;align-items:flex-start}h1{font-size:22px}.tabs{padding:8px 16px 12px}}
     @media(max-width:600px){.grid{grid-template-columns:1fr}.controls{flex-direction:column}}
   </style>
 </head>
@@ -228,6 +228,7 @@
       <div class="homeCard green" id="goFinance"><span class="icon">💰</span><div class="cardTitle">Финансы (ДДС)</div><div class="cardDesc">Сводка ДДС, статьи, кошельки, динамика</div><div class="cardStatus"><div class="statusLine"><span class="statusDot" id="financeStatusDot"></span><span id="financeStatusText">Не загружено</span></div><div class="statusDetail" id="financeStatusDetail"></div></div></div>
       <div class="homeCard purple" id="goMarketing"><span class="icon">📣</span><div class="cardTitle">Маркетинг</div><div class="cardDesc">Бюджет, категории расходов, направления, матрица</div><div class="cardStatus"><div class="statusLine"><span class="statusDot" id="mktStatusDot"></span><span id="mktStatusText">Не загружено</span></div><div class="statusDetail" id="mktStatusDetail"></div></div></div>
       <div class="homeCard teal" id="goEmpl"><span class="icon">🏆</span><div class="cardTitle">Аналитика сотрудников</div><div class="cardDesc">Глубокая аналитика по каждому продавцу: эффективность, бренды, скидки, тренды и рейтинг по сети</div><div class="cardStatus"><div class="statusLine"><span class="statusDot" id="emplStatusDot"></span><span id="emplStatusText">Не загружено</span></div><div class="statusDetail" id="emplStatusDetail"></div></div></div>
+      <div class="homeCard amber" id="goEcom"><span class="icon">🛒</span><div class="cardTitle">E-commerce</div><div class="cardDesc">Онлайн-продажи по магазинам: сумма, доля, чеки</div><div class="cardStatus"><div class="statusLine"><span class="statusDot" id="ecomStatusDot"></span><span id="ecomStatusText">Не загружено</span></div><div class="statusDetail" id="ecomStatusDetail"></div></div></div>
     </div>
   </div>
 
@@ -293,6 +294,17 @@
     <div id="mktEmpty" class="emptyState" style="display:none">Нет данных за выбранный период.</div>
   </div>
 
+  <!-- E-COMMERCE -->
+  <div class="page" id="pageEcom">
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px"><button class="backBtn" id="ecomBack" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>Назад</button></div>
+    <div class="controls"><select id="ecomYearSel" class="sel"></select><select id="ecomMonthSel" class="sel"></select><button class="btn accent-orange" id="ecomRefreshBtn">Обновить</button></div>
+    <div class="grid" id="ecomKpi"></div>
+    <div class="section"><h2>Онлайн-продажи по магазинам</h2><div class="tableWrap"><div class="scrollX"><table class="wideTable"><thead><tr><th>Магазин</th><th class="right">Сумма онлайн</th><th class="right">Доля от плана</th><th class="right">Чеков</th><th class="right">в т.ч. 100%</th><th class="right">в т.ч. 50%</th></tr></thead><tbody id="ecomBody"></tbody></table></div></div>
+      <p class="muted" style="font-size:12px;margin-top:8px">Доля по магазину = онлайн ÷ план магазина за месяц. Итого = онлайн ÷ чистые продажи сети (продажи − возвраты, без сертификатов).</p>
+    </div>
+    <div id="ecomEmpty" class="emptyState" style="display:none">За выбранный месяц онлайн-продаж нет.</div>
+  </div>
+
   <!-- EMPLOYEE ANALYTICS -->
   <div class="page" id="pageEmpl">
     <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px"><button class="backBtn" id="emplBack" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>Назад</button></div>
@@ -354,7 +366,7 @@ var MONTHS_RU=["Январь","Февраль","Март","Апрель","Май
 var $=function(id){return document.getElementById(id)};
 
 var ROLE_CONFIG={
-  leader:{reports:["sales","staff","finance","marketing","empl"],allStores:true,salesMonthly:true,emplRank:true},
+  leader:{reports:["sales","staff","finance","marketing","empl","ecom"],allStores:true,salesMonthly:true,emplRank:true},
   rop:{reports:["sales","staff","empl"],allStores:true,salesMonthly:true,emplRank:true},
   store:{reports:["sales","staff","empl"],allStores:false,salesMonthly:false,emplRank:false}
 };
@@ -466,7 +478,7 @@ function wireUI(){
 }
 
 // NAV
-function pageToReportKey(p){return({sales:"sales",staff:"staff",finance:"finance",marketing:"marketing",empl:"empl"})[p]||""}
+function pageToReportKey(p){return({sales:"sales",staff:"staff",finance:"finance",marketing:"marketing",empl:"empl",ecom:"ecom"})[p]||""}
 function guardPageAccess(p){
   var reportKey=pageToReportKey(p);
   if(!reportKey)return true;
@@ -1218,6 +1230,7 @@ function applyRoleUI(){
   if($("goFinance"))$("goFinance").style.display=canAccessReport("finance")?"":"none";
   if($("goMarketing"))$("goMarketing").style.display=canAccessReport("marketing")?"":"none";
   if($("goEmpl"))$("goEmpl").style.display=canAccessReport("empl")?"":"none";
+  if($("goEcom"))$("goEcom").style.display=canAccessReport("ecom")?"":"none";
 
   $("btnChangeCode").textContent="Профиль";
 
