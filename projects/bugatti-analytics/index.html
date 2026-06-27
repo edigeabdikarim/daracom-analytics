@@ -692,6 +692,41 @@ function renderStaff(){
   if(!rp.employees.length){$("staffBody").innerHTML="";$("staffEmpty").style.display="";return}$("staffEmpty").style.display="none";
   $("staffBody").innerHTML=rp.employees.map(function(e,i){var sc=staffColor(i,rp.employees.length);return'<tr><td class="center">'+(i+1)+'</td><td>'+esc(e.name)+'</td><td class="right">'+money(e.totalSales)+'</td><td class="right pct" style="color:'+sc+'">'+pctT(e.share)+'</td><td class="right">'+intF(e.shiftDays)+'</td><td class="right">'+money(e.individualSales)+'</td><td class="right">'+money(e.collectiveSales)+'</td><td class="right">'+intF(e.individualChecks)+'</td><td class="right">'+intF(e.collectiveChecks)+'</td><td class="right">'+signedMoney(e.returnsAmount)+'</td><td class="right">'+intF(e.returnChecks)+'</td><td class="right col-accent">'+money(e.avgCheck)+'</td><td class="right">'+money(e.avgCheckIndividual)+'</td><td class="right">'+money(e.avgCheckCollective)+'</td></tr>'}).join("")}
 
+// ====== RENDER E-COMMERCE ======
+function ecomStoreRowsHtml(rep){
+  var out=rep.rows.map(function(r,i){
+    return '<tr class="ecom-store" data-i="'+i+'"><td><strong>'+esc(r.store)+'</strong></td>'
+      +'<td class="right"><strong>'+money(r.online)+'</strong></td>'
+      +'<td class="right">'+(r.sharePlan!=null?pctT(r.sharePlan):"—")+'</td>'
+      +'<td class="right">'+intF(r.checks)+'</td>'
+      +'<td class="right">'+money(r.full100)+'</td>'
+      +'<td class="right">'+(r.half50>0?money(r.half50):"—")+'</td></tr>';
+  }).join("");
+  out+='<tr class="total-row"><td><strong>Итого</strong></td>'
+    +'<td class="right"><strong>'+money(rep.totals.online)+'</strong></td>'
+    +'<td class="right"><strong>'+(rep.totals.shareNet!=null?pctT(rep.totals.shareNet):"—")+'</strong></td>'
+    +'<td class="right"><strong>'+intF(rep.totals.checks)+'</strong></td>'
+    +'<td class="right"><strong>'+money(rep.totals.full100)+'</strong></td>'
+    +'<td class="right"><strong>'+(rep.totals.half50>0?money(rep.totals.half50):"—")+'</strong></td></tr>';
+  return out;
+}
+function renderEcom(){
+  var y=Number($("ecomYearSel").value||0),m=Number($("ecomMonthSel").value||0);
+  if(!y||!m){$("subtitle").innerHTML='<span class="muted">Выбери период</span>';$("ecomKpi").innerHTML="";$("ecomBody").innerHTML="";$("ecomEmpty").style.display="none";return}
+  var rep=buildEcomReport(y,m);
+  $("subtitle").innerHTML='<span class="muted">Период:</span> <strong>'+esc(monthNameRu(m))+' '+y+'</strong>';
+  $("ecomKpi").innerHTML=[
+    kpi("Сумма онлайн",money(rep.kpi.online),""),
+    kpi("Доля от чистых продаж",rep.kpi.shareNet!=null?pctT(rep.kpi.shareNet):"—",""),
+    kpi("Чеков",intF(rep.kpi.checks),""),
+    kpi("Магазинов с онлайном",intF(rep.kpi.storeCount),"")
+  ].join("");
+  if(!rep.rows.length){$("ecomBody").innerHTML="";$("ecomEmpty").style.display="";return}
+  $("ecomEmpty").style.display="none";
+  $("ecomBody").innerHTML=ecomStoreRowsHtml(rep);
+  $("pageEcom")._rep=rep;
+}
+
 // ====== RENDER FINANCE ======
 function renderFinance(){
   if(!hasFinanceMeta()||!FINANCE_SUMMARY.length){$("subtitle").innerHTML='<span class="muted">Нет данных</span>';$("financeKpi").innerHTML="";$("financeEmpty").style.display="";$("financeSingleView").style.display="none";$("financeMultiView").style.display="none";return}
