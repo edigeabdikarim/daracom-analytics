@@ -720,14 +720,14 @@ function ecomStoreRowsHtml(rep){
   var out=rep.rows.map(function(r,i){
     return '<tr class="ecom-store" data-i="'+i+'"><td><strong>'+esc(r.store)+'</strong></td>'
       +'<td class="right"><strong>'+money(r.online)+'</strong></td>'
-      +'<td class="right">'+(r.sharePlan!=null?pctT(r.sharePlan):"—")+'</td>'
+      +'<td class="right">'+ecomPct(r.sharePlan)+'</td>'
       +'<td class="right">'+intF(r.checks)+'</td>'
       +'<td class="right">'+money(r.full100)+'</td>'
       +'<td class="right">'+(r.half50>0?money(r.half50):"—")+'</td></tr>';
   }).join("");
   out+='<tr class="total-row"><td><strong>Итого</strong></td>'
     +'<td class="right"><strong>'+money(rep.totals.online)+'</strong></td>'
-    +'<td class="right"><strong>'+(rep.totals.shareNet!=null?pctT(rep.totals.shareNet):"—")+'</strong></td>'
+    +'<td class="right"><strong>'+ecomPct(rep.totals.shareNet)+'</strong></td>'
     +'<td class="right"><strong>'+intF(rep.totals.checks)+'</strong></td>'
     +'<td class="right"><strong>'+money(rep.totals.full100)+'</strong></td>'
     +'<td class="right"><strong>'+(rep.totals.half50>0?money(rep.totals.half50):"—")+'</strong></td></tr>';
@@ -740,7 +740,7 @@ function renderEcom(){
   $("subtitle").innerHTML='<span class="muted">Период:</span> <strong>'+esc(monthNameRu(m))+' '+y+'</strong>';
   $("ecomKpi").innerHTML=[
     kpi("Сумма онлайн",money(rep.kpi.online),""),
-    kpi("Доля от чистых продаж",rep.kpi.shareNet!=null?pctT(rep.kpi.shareNet):"—",""),
+    kpi("Доля от чистых продаж",ecomPct(rep.kpi.shareNet),""),
     kpi("Чеков",intF(rep.kpi.checks),""),
     kpi("Магазинов с онлайном",intF(rep.kpi.storeCount),"")
   ].join("");
@@ -877,6 +877,7 @@ function renderMktMulti(){
 // ====== E-COMMERCE REPORT ======
 function ecomOnline(r){var a=Number(r.salesAmount)||0,e=Number(r.ecom);return e===100?a:e===50?a/2:0;}
 function ecomDateLabel(dk){var p=String(dk||"").split("-");return p.length===3?(p[2]+"."+p[1]+"."+p[0]):String(dk||"");}
+function ecomPct(r){return r==null?"—":(Number(r)*100).toFixed(2).replace(".",",")+"%";}
 function buildEcomReport(y,m){
   y=Number(y);m=Number(m);
   var monthRows=STAFF_RAW.filter(function(r){return Number(r.year)===y&&Number(r.monthNum)===m&&norm(r.parent)!=="сертификат"});
