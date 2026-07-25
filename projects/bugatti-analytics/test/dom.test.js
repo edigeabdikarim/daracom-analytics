@@ -65,3 +65,26 @@ test('в файле нет отладочного вывода', () => {
   const script = html.slice(html.indexOf('<script>'));
   assert.ok(!/console\.log\(/.test(script), 'в index.html остался console.log');
 });
+
+test('renderContest реализован, а не заглушка', () => {
+  const body = fnBody('renderContest');
+  assert.ok(body, 'функция renderContest не найдена');
+  assert.ok(body.length > 200, 'renderContest всё ещё пустая заглушка');
+  assert.ok(body.includes('buildContestReport'), 'renderContest не вызывает расчёт');
+  assert.ok(body.includes('contestRace'), 'renderContest не заполняет список гонки');
+  assert.ok(body.includes('CONTEST_PRIZE'), 'renderContest не показывает призовой фонд');
+});
+
+test('toggleContestSeller реализован', () => {
+  const body = fnBody('toggleContestSeller');
+  assert.ok(body, 'функция toggleContestSeller не найдена');
+  assert.ok(body.length > 150, 'toggleContestSeller всё ещё заглушка');
+  assert.ok(body.includes('raceDetail'), 'toggleContestSeller не строит блок с брендами');
+});
+
+test('в гонке не выводятся суммы выручки', () => {
+  assert.ok(!/money\(/.test(fnBody('renderContest')),
+    'renderContest выводит денежные суммы — по спеке нельзя');
+  assert.ok(!/money\(/.test(fnBody('toggleContestSeller')),
+    'раскрытие брендов выводит денежные суммы — по спеке нельзя');
+});

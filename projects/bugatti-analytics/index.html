@@ -474,7 +474,7 @@ function wireUI(){
   $("contestStoreSel").onchange=renderContest;
   [$("matrixYearSel"),$("matrixMonthSel")].forEach(function(e){e.onchange=function(){buildMatrixSel(true);renderMatrix()}});
   $("matrixStoreSel").onchange=renderMatrix;
-  $("contestRefreshBtn").onclick=async function(){try{await loadEmpl(true);await loadStaff(true);buildContestSel(true);renderContest()}catch(e){}};
+  $("contestRefreshBtn").onclick=async function(){try{await loadEmpl(true);await loadStaff(true);buildContestSel(!!$("contestYearSel").value);renderContest()}catch(e){}};
   $("matrixRefreshBtn").onclick=async function(){try{await loadEmpl(true);await loadStaff(true);buildMatrixSel(true);renderMatrix()}catch(e){}};
   $("contestRace").addEventListener("click",function(e){var row=e.target.closest&&e.target.closest(".raceRow");if(!row)return;toggleContestSeller(Number(row.getAttribute("data-i")),row);});
 
@@ -1028,9 +1028,53 @@ function buildMatrixSel(keep){
   // Тот же случай, что в конкурсе: магазина из прошлого месяца в новом списке может не быть.
   if(!$("matrixStoreSel").value)$("matrixStoreSel").value=list.length?list[0]:"__all__";
 }
-function renderContest(){}
+function contestMedal(place){return place===1?"🥇":place===2?"🥈":place===3?"🥉":""}
+function renderContest(){
+  var y=Number($("contestYearSel").value||0),m=Number($("contestMonthSel").value||0);
+  var st=$("contestStoreSel").value||"__all__";
+  if(!y||!m){
+    $("subtitle").innerHTML='<span class="muted">Выберите период</span>';
+    $("contestKpi").innerHTML="";$("contestRace").innerHTML="";
+    $("contestEmpty").style.display="none";return;
+  }
+  var rep=buildContestReport(y,m,st);
+  $("pageContest")._rep=rep;
+  $("subtitle").innerHTML='<span class="muted">Период:</span> <strong>'+esc(monthNameRu(m))+' '+y+'</strong>';
+  var lead=rep.leader?esc(rep.leader.seller):"—";
+  var leadStore=rep.leader?esc(rep.leader.store):"";
+  $("contestKpi").innerHTML=[
+    kpi("Лидер месяца",lead,leadStore),
+    kpi("Брендов у лидера",rep.maxBrands?intF(rep.maxBrands):"—",""),
+    kpi("Призовой фонд",intF(CONTEST_PRIZE)+" ₸","лучшему продавцу"),
+    kpi("Участников",intF(rep.participants),"")
+  ].join("");
+  if(!rep.rows.length){$("contestRace").innerHTML="";$("contestEmpty").style.display="";return}
+  $("contestEmpty").style.display="none";
+  var max=rep.maxBrands||1;
+  $("contestRace").innerHTML=rep.rows.map(function(r,i){
+    var w=Math.max(2,Math.round(r.brands/max*100));
+    var medal=contestMedal(r.place);
+    return '<div class="raceRow'+(r.place<=3?' top':'')+'" data-i="'+i+'">'
+      +'<span class="racePlace">'+medal+r.place+'</span>'
+      +'<span class="raceName">'+esc(r.seller)+'</span>'
+      +'<span class="raceStore">'+esc(r.store)+'</span>'
+      +'<span class="raceBarWrap"><span class="raceBar" style="width:'+w+'%"></span></span>'
+      +'<span class="raceVal">'+intF(r.brands)+'</span></div>';
+  }).join("");
+}
 function renderMatrix(){}
-function toggleContestSeller(i,row){}
+function toggleContestSeller(i,row){
+  var nx=row.nextElementSibling;
+  if(nx&&nx.classList.contains("raceDetail")){nx.parentNode.removeChild(nx);return}
+  var rep=$("pageContest")._rep;if(!rep||!rep.rows[i])return;
+  var chips=rep.rows[i].brandList.map(function(b){
+    return '<span class="raceChip">'+esc(b.brand)+'<b>'+intF(b.qty)+'</b></span>';
+  }).join("");
+  var d=document.createElement("div");
+  d.className="raceDetail";
+  d.innerHTML=chips||'<span class="muted">Нет брендов в зачёте</span>';
+  row.parentNode.insertBefore(d,row.nextSibling);
+}
 
 // ===== CONTEST CORE START =====
 // Конкурс продавцов по брендам. Спека:
