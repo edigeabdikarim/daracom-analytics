@@ -469,8 +469,11 @@ function wireUI(){
   [$("staffYearSel"),$("staffMonthSel"),$("staffStoreSel")].forEach(function(e){e.onchange=renderStaff});
   $("ecomBody").addEventListener("click",function(e){var tr=e.target.closest&&e.target.closest("tr.ecom-store");if(!tr)return;toggleEcomStore(Number(tr.getAttribute("data-i")),tr);});
   [$("ecomYearSel"),$("ecomMonthSel")].forEach(function(e){e.onchange=renderEcom});
-  [$("contestYearSel"),$("contestMonthSel"),$("contestStoreSel")].forEach(function(e){e.onchange=renderContest});
-  [$("matrixYearSel"),$("matrixMonthSel"),$("matrixStoreSel")].forEach(function(e){e.onchange=renderMatrix});
+  // Список магазинов зависит от месяца, поэтому смена периода сначала пересобирает его.
+  [$("contestYearSel"),$("contestMonthSel")].forEach(function(e){e.onchange=function(){buildContestSel(true);renderContest()}});
+  $("contestStoreSel").onchange=renderContest;
+  [$("matrixYearSel"),$("matrixMonthSel")].forEach(function(e){e.onchange=function(){buildMatrixSel(true);renderMatrix()}});
+  $("matrixStoreSel").onchange=renderMatrix;
   $("contestRefreshBtn").onclick=async function(){try{await loadEmpl(true);await loadStaff(true);buildContestSel(true);renderContest()}catch(e){}};
   $("matrixRefreshBtn").onclick=async function(){try{await loadEmpl(true);await loadStaff(true);buildMatrixSel(true);renderMatrix()}catch(e){}};
   $("contestRace").addEventListener("click",function(e){var row=e.target.closest&&e.target.closest(".raceRow");if(!row)return;toggleContestSeller(Number(row.getAttribute("data-i")),row);});
@@ -531,6 +534,8 @@ function wireUI(){
     else if(activePage==="marketing"){await loadMkt(true);buildMktSel(true);renderMkt()}
     else if(activePage==="empl"){await loadEmpl(true);buildEmplSel(true);renderEmpl()}
     else if(activePage==="ecom"){await loadStaff(true);buildEcomSel(!!$("ecomYearSel").value);renderEcom()}
+    else if(activePage==="contest"){await loadEmpl(true);await loadStaff(true);buildContestSel(true);renderContest()}
+    else if(activePage==="matrix"){await loadEmpl(true);await loadStaff(true);buildMatrixSel(true);renderMatrix()}
   }catch(e){}};
   $("btnCloseErr").onclick=function(){$("overlayError").classList.remove("show")};
   $("codeInput").onkeydown=function(e){if(e.key==="Enter")$("btnSaveCode").click()};
@@ -1003,6 +1008,11 @@ function buildContestSel(keep){
   $("contestStoreSel").innerHTML='<option value="__all__">Вся сеть</option>'
     +contestStoreList(y,m).map(function(s){return'<option value="'+esc(s)+'">'+esc(s)+'</option>'}).join("");
   if(keep&&ps)$("contestStoreSel").value=ps;
+  // Прежний магазин мог не дожить до нового месяца. Присваивание отсутствующего option
+  // браузер гасит молча — value становится "", контрол выглядит пустым, а пустая строка
+  // в buildContestReport значит «вся сеть»: подпись разошлась бы с данными.
+  // Поэтому проверяем результат присваивания, а не наличие прежнего значения.
+  if(!$("contestStoreSel").value)$("contestStoreSel").value="__all__";
 }
 // Матрица по умолчанию открывается на самом крупном магазине.
 function buildMatrixSel(keep){
@@ -1015,6 +1025,8 @@ function buildMatrixSel(keep){
     +'<option value="__all__">Вся сеть</option>';
   if(keep&&ps)$("matrixStoreSel").value=ps;
   else if(list.length)$("matrixStoreSel").value=list[0];
+  // Тот же случай, что в конкурсе: магазина из прошлого месяца в новом списке может не быть.
+  if(!$("matrixStoreSel").value)$("matrixStoreSel").value=list.length?list[0]:"__all__";
 }
 function renderContest(){}
 function renderMatrix(){}
