@@ -22,8 +22,8 @@ function extractNorm(html) {
   return m[0];
 }
 
-// vm не кладёт const/let на объект-песочницу: такое имя остаётся внутри скрипта,
-// loadContestCore() вернёт по нему undefined и НЕ бросит ошибку. Тест потом падает
+// vm не кладёт const/let в глобальный объект: такое имя остаётся в лексической области
+// скрипта, loadContestCore() вернёт по нему undefined и НЕ бросит ошибку. Тест потом падает
 // невнятным «undefined is not a function» далеко от причины. Ловим на исходном
 // тексте ядра — до выполнения, не полагаясь на то, какие имена уже реализованы.
 // Проверка намеренно строгая (любая строка, начинающаяся с const/let, а не только
@@ -43,13 +43,20 @@ function assertNoBlockScoped(core) {
   }
 }
 
+// Ядро выполняется в ЭТОМ контексте, а не в отдельном через vm.createContext.
+// У отдельного контекста свои интринсики: его массивы и объекты наследуются от чужого
+// Array.prototype, и assert.deepStrictEqual браковал их как «same structure but not
+// reference-equal» при полностью совпадающих значениях. runInThisContext убирает границу
+// реалма: объявления var/function из ядра становятся свойствами globalThis, его и отдаём
+// как песочницу. Изоляция здесь нужна только от DOM, а не от процесса тестов.
 function loadContestCore() {
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
   const core = extractCore(html);
   assertNoBlockScoped(core);
-  const sandbox = { EMPL_RAW: [], STAFF_RAW: [], console };
-  vm.createContext(sandbox);
-  vm.runInContext(extractNorm(html) + '\n' + core, sandbox);
+  const sandbox = globalThis;
+  sandbox.EMPL_RAW = [];
+  sandbox.STAFF_RAW = [];
+  vm.runInThisContext(extractNorm(html) + '\n' + core);
 
   sandbox.setData = function (emplRows, staffRows) {
     sandbox.EMPL_RAW = emplRows || [];
