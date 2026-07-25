@@ -158,7 +158,7 @@
     .toggleRow{display:flex;flex-wrap:wrap;gap:8px;width:100%}
     .financeMultiTable{min-width:auto}.financeMultiTable th,.financeMultiTable td{padding:10px 12px;font-size:12px}
     .financeMultiTable .section-header td{background:var(--surface2);font-weight:800;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);border-bottom:2px solid var(--stroke)}
-    .financeMultiTable .total-row td{font-weight:800;border-top:2px solid var(--stroke)}
+    .financeMultiTable .total-row td,.matrixTable .total-row td{font-weight:800;border-top:2px solid var(--stroke)}
     .matrix-cell{font-variant-numeric:tabular-nums;font-size:12px;text-align:right;padding:10px 12px!important}
     .matrix-cell.top1{background:rgba(251,113,133,.15)!important;color:var(--bad);font-weight:800}
     .matrix-cell.top2{background:rgba(251,113,133,.10)!important;color:var(--bad);font-weight:700}
@@ -183,7 +183,17 @@
     .raceDetail{padding:2px 12px 14px 64px;display:flex;flex-wrap:wrap;gap:8px}
     .raceChip{border:1px solid var(--stroke2);border-radius:var(--radius-pill);padding:5px 11px;font-size:11px;font-weight:700;color:var(--text2);background:var(--surface)}
     .raceChip b{color:var(--muted);font-weight:700;margin-left:5px}
-    .matrixTable td:first-child,.matrixTable th:first-child{position:sticky;left:0;z-index:2;background:var(--surface);text-align:left}
+    /* Ширину задаёт содержимое: у магазина с шестью продавцами горизонтального скролла быть не должно. */
+    .matrixTable{min-width:auto}
+    .matrixTable td:first-child,.matrixTable th:first-child{position:sticky;left:0;text-align:left;border-right:1px solid var(--stroke)}
+    /* Фон липкой колонки обязан быть непрозрачным, иначе сквозь названия брендов
+       читаются цифры уезжающих столбцов. --surface прозрачен в обеих темах, --bg2 — нет
+       и при этом ближе всего к фону строки (в светлой теме --bg1 — чистый белый, заметная полоса).
+       z-index ниже шапки (у thead th он 2), иначе тело наедет на неё при вертикальном скролле. */
+    .matrixTable tbody td:first-child{z-index:1;background:var(--bg2)}
+    /* Угловая ячейка: .matrixTable th:first-child перебивает thead th по специфичности,
+       поэтому фон шапки ей нужно вернуть отдельно. z-index выше обоих — угол перекрывает всё. */
+    .matrixTable thead th:first-child{z-index:3;background:var(--thead-bg)}
     .matrixTable td.zero{color:var(--muted2)}
     @media(max-width:900px){.raceName{flex-basis:120px}.raceStore{display:none}}
     .ecom-store{cursor:pointer}
@@ -439,8 +449,10 @@ var FINANCE_META=null,FINANCE_SUMMARY=[];
 var MKT_META=null,MKT_RAW=[];
 var EMPL_META=null,EMPL_RAW=[],EMPL_PLANS=[];
 var emplViewMode="card";
-var _loading={sales:false,staff:false,finance:false,mkt:false,empl:false};
-var _errors={sales:null,staff:null,finance:null,mkt:null,empl:null};
+// contest и matrix своей выгрузки не имеют: их состояние выводится из empl и staff
+// в updateHomeStatuses(). Ключи держим здесь, чтобы setStatus2 читал их, а не undefined.
+var _loading={sales:false,staff:false,finance:false,mkt:false,empl:false,contest:false,matrix:false};
+var _errors={sales:null,staff:null,finance:null,mkt:null,empl:null,contest:null,matrix:null};
 
 init();
 
@@ -475,7 +487,7 @@ function wireUI(){
   [$("matrixYearSel"),$("matrixMonthSel")].forEach(function(e){e.onchange=function(){buildMatrixSel(true);renderMatrix()}});
   $("matrixStoreSel").onchange=renderMatrix;
   $("contestRefreshBtn").onclick=async function(){try{await loadEmpl(true);await loadStaff(true);buildContestSel(!!$("contestYearSel").value);renderContest()}catch(e){}};
-  $("matrixRefreshBtn").onclick=async function(){try{await loadEmpl(true);await loadStaff(true);buildMatrixSel(true);renderMatrix()}catch(e){}};
+  $("matrixRefreshBtn").onclick=async function(){try{await loadEmpl(true);await loadStaff(true);buildMatrixSel(!!$("matrixYearSel").value);renderMatrix()}catch(e){}};
   $("contestRace").addEventListener("click",function(e){var row=e.target.closest&&e.target.closest(".raceRow");if(!row)return;toggleContestSeller(Number(row.getAttribute("data-i")),row);});
 
   $("financeYearSel").onchange=function(){syncFinanceMonthOpts();saveFinanceFilters();renderFinance()};
@@ -521,12 +533,12 @@ function wireUI(){
       USER_STORE=(user.store||"").trim();
       lsSet(ACCESS_CODE_STORAGE_KEY,c);lsSet(USER_LOGIN_KEY,USER_LOGIN);lsSet(USER_NAME_KEY,USER_NAME);lsSet(USER_ROLE_KEY,USER_ROLE);lsSet(USER_STORE_KEY,USER_STORE);
       $("overlayCode").classList.remove("show");
-      SALES_META=null;SALES_RAW=[];SALES_PLANS=[];STAFF_META=null;STAFF_RAW=[];STAFF_PLANS=[];FINANCE_META=null;FINANCE_SUMMARY=[];MKT_META=null;MKT_RAW=[];EMPL_META=null;EMPL_RAW=[];EMPL_PLANS=[];_errors={sales:null,staff:null,finance:null,mkt:null,empl:null};
+      SALES_META=null;SALES_RAW=[];SALES_PLANS=[];STAFF_META=null;STAFF_RAW=[];STAFF_PLANS=[];FINANCE_META=null;FINANCE_SUMMARY=[];MKT_META=null;MKT_RAW=[];EMPL_META=null;EMPL_RAW=[];EMPL_PLANS=[];_errors={sales:null,staff:null,finance:null,mkt:null,empl:null,contest:null,matrix:null};
       clearAllCache();$("subtitle").innerHTML='<span class="muted">Добро пожаловать,</span> <strong>'+esc(USER_NAME)+'</strong> <span class="muted">· Роль:</span> <strong>'+esc(roleLabel())+'</strong>'+(USER_STORE?' <span class="muted">· Магазин:</span> <strong>'+esc(USER_STORE)+'</strong>':'');setGas("OK","");applyRoleUI();navigateTo("home");updateHomeStatuses();
     }catch(ex){$("codeDebug").textContent="Ошибка сети: "+String(ex.message||ex).substring(0,50)}
   };
   $("btnCancelCode").onclick=function(){$("overlayCode").classList.remove("show")};
-  $("btnClearCache").onclick=function(){clearAllCache();SALES_META=null;SALES_RAW=[];SALES_PLANS=[];STAFF_META=null;STAFF_RAW=[];STAFF_PLANS=[];FINANCE_META=null;FINANCE_SUMMARY=[];MKT_META=null;MKT_RAW=[];EMPL_META=null;EMPL_RAW=[];EMPL_PLANS=[];_errors={sales:null,staff:null,finance:null,mkt:null,empl:null};ACCESS_CODE="";USER_LOGIN="";USER_NAME="";USER_ROLE="";USER_STORE="";lsRemove(ACCESS_CODE_STORAGE_KEY);lsRemove(USER_LOGIN_KEY);lsRemove(USER_NAME_KEY);lsRemove(USER_ROLE_KEY);lsRemove(USER_STORE_KEY);$("codeDebug").textContent="Кэш и сессия очищены.";updateHomeStatuses()};
+  $("btnClearCache").onclick=function(){clearAllCache();SALES_META=null;SALES_RAW=[];SALES_PLANS=[];STAFF_META=null;STAFF_RAW=[];STAFF_PLANS=[];FINANCE_META=null;FINANCE_SUMMARY=[];MKT_META=null;MKT_RAW=[];EMPL_META=null;EMPL_RAW=[];EMPL_PLANS=[];_errors={sales:null,staff:null,finance:null,mkt:null,empl:null,contest:null,matrix:null};ACCESS_CODE="";USER_LOGIN="";USER_NAME="";USER_ROLE="";USER_STORE="";lsRemove(ACCESS_CODE_STORAGE_KEY);lsRemove(USER_LOGIN_KEY);lsRemove(USER_NAME_KEY);lsRemove(USER_ROLE_KEY);lsRemove(USER_STORE_KEY);$("codeDebug").textContent="Кэш и сессия очищены.";updateHomeStatuses()};
   $("btnRetry").onclick=async function(){$("overlayError").classList.remove("show");try{
     if(activePage==="sales"){await loadSales(true);buildSalesSel(true);renderSales()}
     else if(activePage==="staff"){await loadStaff(true);buildStaffSel(true);renderStaff()}
@@ -534,8 +546,8 @@ function wireUI(){
     else if(activePage==="marketing"){await loadMkt(true);buildMktSel(true);renderMkt()}
     else if(activePage==="empl"){await loadEmpl(true);buildEmplSel(true);renderEmpl()}
     else if(activePage==="ecom"){await loadStaff(true);buildEcomSel(!!$("ecomYearSel").value);renderEcom()}
-    else if(activePage==="contest"){await loadEmpl(true);await loadStaff(true);buildContestSel(true);renderContest()}
-    else if(activePage==="matrix"){await loadEmpl(true);await loadStaff(true);buildMatrixSel(true);renderMatrix()}
+    else if(activePage==="contest"){await loadEmpl(true);await loadStaff(true);buildContestSel(!!$("contestYearSel").value);renderContest()}
+    else if(activePage==="matrix"){await loadEmpl(true);await loadStaff(true);buildMatrixSel(!!$("matrixYearSel").value);renderMatrix()}
   }catch(e){}};
   $("btnCloseErr").onclick=function(){$("overlayError").classList.remove("show")};
   $("codeInput").onkeydown=function(e){if(e.key==="Enter")$("btnSaveCode").click()};
@@ -593,7 +605,10 @@ function updateHomeStatuses(){
   if(hasEmplMeta()){var ec=EMPL_RAW.length,ep=EMPL_PLANS.length,es=(EMPL_META.sellers||[]).length,est=(EMPL_META.stores||[]).length;ed='<span class="st-ok">'+ec+' записей</span> · '+es+' продавцов · '+est+' маг.';if(!ec)ed='<span class="st-warn">Мета ОК, но 0 записей</span>'}
   setStatus2("empl",$("emplStatusDot"),$("emplStatusText"),$("emplStatusDetail"),hasEmplMeta(),EMPL_GAS_URL,ed);
 
-  // Конкурс и матрица считаются по двум выгрузкам сразу
+  // Конкурс и матрица считаются по двум выгрузкам сразу, поэтому и состояние
+  // складывается из обеих: грузится — если грузится любая, ошибка — если упала любая.
+  _loading.contest=_loading.matrix=(_loading.empl||_loading.staff);
+  _errors.contest=_errors.matrix=(_errors.empl||_errors.staff||null);
   var cd="",cok=hasEmplMeta()&&hasStaffMeta();
   if(cok)cd='<span class="st-ok">'+EMPL_RAW.length+' записей</span> · бренды + онлайн';
   else if(hasEmplMeta())cd='<span class="st-warn">Нет данных об онлайн-продажах</span>';
@@ -1029,9 +1044,25 @@ function buildMatrixSel(keep){
   if(!$("matrixStoreSel").value)$("matrixStoreSel").value=list.length?list[0]:"__all__";
 }
 function contestMedal(place){return place===1?"🥇":place===2?"🥈":place===3?"🥉":""}
+var CONTEST_EMPTY_TEXT="За выбранный месяц нет продаж, попадающих в зачёт.";
+// Флаг онлайн-продажи есть только в выгрузке показателей магазина (STAFF_RAW).
+// Без неё contestEcomKeys() вернёт пустой словарь, фильтр молча выключится,
+// и раздел покажет правдоподобный, но неверный рейтинг. Лучше не показывать ничего.
+var CONTEST_NO_ECOM_TEXT="Не загрузились данные об онлайн-продажах. Без них считать нельзя: онлайн-продажи в зачёт не идут, а отличить их не по чему — рейтинг получился бы неверным. Нажмите «Обновить», чтобы загрузить данные заново.";
+// Проверяем именно строки, а не hasStaffMeta(): мета может прийти из кэша без строк,
+// и проверка по мете такую поломку пропустит.
+function contestEcomDataMissing(){return !STAFF_RAW.length}
 function renderContest(){
   var y=Number($("contestYearSel").value||0),m=Number($("contestMonthSel").value||0);
   var st=$("contestStoreSel").value||"__all__";
+  if(contestEcomDataMissing()){
+    $("pageContest")._rep=null;
+    $("contestKpi").innerHTML="";$("contestRace").innerHTML="";
+    $("contestEmpty").innerHTML=CONTEST_NO_ECOM_TEXT;
+    $("contestEmpty").style.display="";
+    $("subtitle").innerHTML='<span class="muted">Нет данных об онлайн-продажах</span>';
+    return;
+  }
   if(!y||!m){
     $("subtitle").innerHTML='<span class="muted">Выбери период</span>';
     $("contestKpi").innerHTML="";$("contestRace").innerHTML="";
@@ -1044,13 +1075,15 @@ function renderContest(){
     +'</strong> <span class="muted">· Магазин:</span> <strong>'+esc(stLabel)+'</strong>';
   var lead=rep.leader?esc(rep.leader.seller):"—";
   var leadStore=rep.leader?esc(rep.leader.store):"";
-  $("contestKpi").innerHTML=[
-    kpi("Лидер месяца",lead,leadStore),
-    kpi("Брендов у лидера",rep.maxBrands?intF(rep.maxBrands):"—",""),
-    kpi("Призовой фонд",intF(CONTEST_PRIZE)+" ₸","лучшему продавцу"),
-    kpi("Участников",intF(rep.participants),"")
-  ].join("");
-  if(!rep.rows.length){$("contestRace").innerHTML="";$("contestEmpty").style.display="";return}
+  // Приз один на всю сеть. Когда выбран конкретный магазин, rep.leader — лидер этого
+  // магазина, и карточка призового фонда рядом с ним читалась бы как «он получит 50 000 ₸».
+  var allNet=(st==="__all__");
+  var cards=[kpi(allNet?"Лидер месяца":"Лидер магазина",lead,allNet?leadStore:"приз разыгрывается по всей сети")];
+  cards.push(kpi("Брендов у лидера",rep.maxBrands?intF(rep.maxBrands):"—",""));
+  if(allNet)cards.push(kpi("Призовой фонд",intF(CONTEST_PRIZE)+" ₸","лучшему продавцу"));
+  cards.push(kpi("Участников",intF(rep.participants),""));
+  $("contestKpi").innerHTML=cards.join("");
+  if(!rep.rows.length){$("contestRace").innerHTML="";$("contestEmpty").innerHTML=CONTEST_EMPTY_TEXT;$("contestEmpty").style.display="";return}
   $("contestEmpty").style.display="none";
   var max=rep.maxBrands||1;
   $("contestRace").innerHTML=rep.rows.map(function(r,i){
@@ -1067,6 +1100,15 @@ function renderContest(){
 function renderMatrix(){
   var y=Number($("matrixYearSel").value||0),m=Number($("matrixMonthSel").value||0);
   var st=$("matrixStoreSel").value||"__all__";
+  // Матрица считается по тем же правилам зачёта, значит без выгрузки онлайн-продаж
+  // она так же молча соврёт. Показываем причину, а не правдоподобные цифры.
+  if(contestEcomDataMissing()){
+    $("matrixHead").innerHTML="";$("matrixBody").innerHTML="";
+    $("matrixEmpty").innerHTML=CONTEST_NO_ECOM_TEXT;
+    $("matrixEmpty").style.display="";
+    $("subtitle").innerHTML='<span class="muted">Нет данных об онлайн-продажах</span>';
+    return;
+  }
   if(!y||!m){
     $("subtitle").innerHTML='<span class="muted">Выбери период</span>';
     $("matrixHead").innerHTML="";$("matrixBody").innerHTML="";
@@ -1078,6 +1120,7 @@ function renderMatrix(){
     +'</strong> <span class="muted">· Магазин:</span> <strong>'+esc(stLabel)+'</strong>';
   if(!mx.rows.length){
     $("matrixHead").innerHTML="";$("matrixBody").innerHTML="";
+    $("matrixEmpty").innerHTML=CONTEST_EMPTY_TEXT;
     $("matrixEmpty").style.display="";return;
   }
   $("matrixEmpty").style.display="none";
