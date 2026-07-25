@@ -167,6 +167,25 @@
     td.wrap-cell{white-space:normal;max-width:250px}
     .homeCard.teal:hover{border-color:rgba(20,184,166,.4)}.homeCard.teal::before{background:linear-gradient(90deg,transparent,rgba(20,184,166,.25),transparent)}
     .homeCard.amber:hover{border-color:rgba(245,158,11,.4)}.homeCard.amber::before{background:linear-gradient(90deg,transparent,rgba(245,158,11,.25),transparent)}
+    .homeCard.rose:hover{border-color:rgba(244,63,94,.4)}.homeCard.rose::before{background:linear-gradient(90deg,transparent,rgba(244,63,94,.25),transparent)}
+    .homeCard.cyan:hover{border-color:rgba(6,182,212,.4)}.homeCard.cyan::before{background:linear-gradient(90deg,transparent,rgba(6,182,212,.25),transparent)}
+    .btn.accent-rose{border-color:rgba(244,63,94,.4);background:linear-gradient(135deg,rgba(244,63,94,.28),rgba(244,63,94,.10))}
+    .btn.accent-cyan{border-color:rgba(6,182,212,.4);background:linear-gradient(135deg,rgba(6,182,212,.28),rgba(6,182,212,.10))}
+    .raceRow{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:var(--radius);cursor:pointer;transition:var(--transition)}
+    .raceRow:hover{background:var(--surface2)}
+    .racePlace{flex:0 0 52px;font-size:13px;font-weight:800;color:var(--muted)}
+    .raceRow.top .racePlace{color:var(--text)}
+    .raceName{flex:0 0 190px;font-size:13px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .raceStore{flex:0 0 110px;font-size:11px;color:var(--muted2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .raceBarWrap{flex:1 1 auto;height:12px;border-radius:99px;background:var(--surface2);overflow:hidden;min-width:60px}
+    .raceBar{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,rgba(244,63,94,.75),rgba(244,63,94,.35))}
+    .raceVal{flex:0 0 64px;text-align:right;font-size:14px;font-weight:800;font-variant-numeric:tabular-nums}
+    .raceDetail{padding:2px 12px 14px 64px;display:flex;flex-wrap:wrap;gap:8px}
+    .raceChip{border:1px solid var(--stroke2);border-radius:var(--radius-pill);padding:5px 11px;font-size:11px;font-weight:700;color:var(--text2);background:var(--surface)}
+    .raceChip b{color:var(--muted);font-weight:700;margin-left:5px}
+    .matrixTable td:first-child,.matrixTable th:first-child{position:sticky;left:0;z-index:2;background:var(--surface);text-align:left}
+    .matrixTable td.zero{color:var(--muted2)}
+    @media(max-width:900px){.raceName{flex-basis:120px}.raceStore{display:none}}
     .ecom-store{cursor:pointer}
     .ecom-store:hover{background:rgba(255,255,255,.03)}
     .ecom-detail td{background:rgba(245,158,11,.04);border-left:2px solid #f59e0b}
@@ -235,6 +254,8 @@
       <div class="homeCard purple" id="goMarketing"><span class="icon">📣</span><div class="cardTitle">Маркетинг</div><div class="cardDesc">Бюджет, категории расходов, направления, матрица</div><div class="cardStatus"><div class="statusLine"><span class="statusDot" id="mktStatusDot"></span><span id="mktStatusText">Не загружено</span></div><div class="statusDetail" id="mktStatusDetail"></div></div></div>
       <div class="homeCard teal" id="goEmpl"><span class="icon">🏆</span><div class="cardTitle">Аналитика сотрудников</div><div class="cardDesc">Глубокая аналитика по каждому продавцу: эффективность, бренды, скидки, тренды и рейтинг по сети</div><div class="cardStatus"><div class="statusLine"><span class="statusDot" id="emplStatusDot"></span><span id="emplStatusText">Не загружено</span></div><div class="statusDetail" id="emplStatusDetail"></div></div></div>
       <div class="homeCard amber" id="goEcom"><span class="icon">🛒</span><div class="cardTitle">E-commerce</div><div class="cardDesc">Онлайн-продажи по магазинам: сумма, доля, чеки</div><div class="cardStatus"><div class="statusLine"><span class="statusDot" id="ecomStatusDot"></span><span id="ecomStatusText">Не загружено</span></div><div class="statusDetail" id="ecomStatusDetail"></div></div></div>
+      <div class="homeCard rose" id="goContest"><span class="icon">🏆</span><div class="cardTitle">Конкурс продавцов</div><div class="cardDesc">Гонка за брендами: кто продал товары наибольшего числа разных брендов</div><div class="cardStatus"><div class="statusLine"><span class="statusDot" id="contestStatusDot"></span><span id="contestStatusText">Не загружено</span></div><div class="statusDetail" id="contestStatusDetail"></div></div></div>
+      <div class="homeCard cyan" id="goMatrix"><span class="icon">📋</span><div class="cardTitle">Бренды × продавцы</div><div class="cardDesc">Матрица: кто какие бренды продавал, по магазинам</div><div class="cardStatus"><div class="statusLine"><span class="statusDot" id="matrixStatusDot"></span><span id="matrixStatusText">Не загружено</span></div><div class="statusDetail" id="matrixStatusDetail"></div></div></div>
     </div>
   </div>
 
@@ -311,6 +332,27 @@
     <div id="ecomEmpty" class="emptyState" style="display:none">За выбранный месяц онлайн-продаж нет.</div>
   </div>
 
+  <!-- CONTEST -->
+  <div class="page" id="pageContest">
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px"><button class="backBtn" id="contestBack" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>Назад</button></div>
+    <div class="controls"><select id="contestYearSel" class="sel"></select><select id="contestMonthSel" class="sel"></select><select id="contestStoreSel" class="sel"></select><button class="btn accent-rose" id="contestRefreshBtn">Обновить</button></div>
+    <div class="grid" id="contestKpi"></div>
+    <div class="section"><h2>Рейтинг по числу разных брендов</h2><div id="contestRace"></div>
+      <p class="muted" style="font-size:12px;margin-top:8px">В зачёт идут только личные продажи, где в чеке один продавец. Возвраты вычитаются, онлайн-продажи и сертификаты не учитываются. Нажмите на строку, чтобы увидеть бренды продавца.</p>
+    </div>
+    <div id="contestEmpty" class="emptyState" style="display:none">За выбранный месяц нет продаж, попадающих в зачёт.</div>
+  </div>
+
+  <!-- BRAND MATRIX -->
+  <div class="page" id="pageMatrix">
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px"><button class="backBtn" id="matrixBack" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>Назад</button></div>
+    <div class="controls"><select id="matrixYearSel" class="sel"></select><select id="matrixMonthSel" class="sel"></select><select id="matrixStoreSel" class="sel"></select><button class="btn accent-cyan" id="matrixRefreshBtn">Обновить</button></div>
+    <div class="section"><h2>Кто какие бренды продавал</h2><div class="tableWrap"><div class="scrollX"><table class="wideTable matrixTable"><thead><tr id="matrixHead"></tr></thead><tbody id="matrixBody"></tbody></table></div></div>
+      <p class="muted" style="font-size:12px;margin-top:8px">В ячейке — количество проданных единиц. Правила зачёта те же, что в конкурсе, поэтому нижняя строка совпадает с рейтингом.</p>
+    </div>
+    <div id="matrixEmpty" class="emptyState" style="display:none">За выбранный месяц нет продаж, попадающих в зачёт.</div>
+  </div>
+
   <!-- EMPLOYEE ANALYTICS -->
   <div class="page" id="pageEmpl">
     <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px"><button class="backBtn" id="emplBack" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>Назад</button></div>
@@ -372,9 +414,9 @@ var MONTHS_RU=["Январь","Февраль","Март","Апрель","Май
 var $=function(id){return document.getElementById(id)};
 
 var ROLE_CONFIG={
-  leader:{reports:["sales","staff","finance","marketing","empl","ecom"],allStores:true,salesMonthly:true,emplRank:true},
-  rop:{reports:["sales","staff","empl"],allStores:true,salesMonthly:true,emplRank:true},
-  store:{reports:["sales","staff","empl"],allStores:false,salesMonthly:false,emplRank:false}
+  leader:{reports:["sales","staff","finance","marketing","empl","ecom","contest","matrix"],allStores:true,salesMonthly:true,emplRank:true},
+  rop:{reports:["sales","staff","empl","contest","matrix"],allStores:true,salesMonthly:true,emplRank:true},
+  store:{reports:["sales","staff","empl","contest","matrix"],allStores:false,salesMonthly:false,emplRank:false}
 };
 
 // State
@@ -418,13 +460,20 @@ function wireUI(){
   $("goFinance").onclick=function(){navigateTo("finance")};$("goMarketing").onclick=function(){navigateTo("marketing")};
   $("goEmpl").onclick=function(){navigateTo("empl")};
   $("goEcom").onclick=function(){navigateTo("ecom")};
-  $("salesBack").onclick=$("staffBack").onclick=$("financeBack").onclick=$("mktBack").onclick=$("emplBack").onclick=$("ecomBack").onclick=function(){navigateTo("home")};
+  $("goContest").onclick=function(){navigateTo("contest")};
+  $("goMatrix").onclick=function(){navigateTo("matrix")};
+  $("salesBack").onclick=$("staffBack").onclick=$("financeBack").onclick=$("mktBack").onclick=$("emplBack").onclick=$("ecomBack").onclick=$("contestBack").onclick=$("matrixBack").onclick=function(){navigateTo("home")};
 
   $("tabDaily").onclick=function(){activeView="daily";renderSales()};$("tabMonthly").onclick=function(){activeView="monthly";renderSales()};
   [$("yearSel"),$("monthSel"),$("storeSel")].forEach(function(e){e.onchange=renderSales});
   [$("staffYearSel"),$("staffMonthSel"),$("staffStoreSel")].forEach(function(e){e.onchange=renderStaff});
   $("ecomBody").addEventListener("click",function(e){var tr=e.target.closest&&e.target.closest("tr.ecom-store");if(!tr)return;toggleEcomStore(Number(tr.getAttribute("data-i")),tr);});
   [$("ecomYearSel"),$("ecomMonthSel")].forEach(function(e){e.onchange=renderEcom});
+  [$("contestYearSel"),$("contestMonthSel"),$("contestStoreSel")].forEach(function(e){e.onchange=renderContest});
+  [$("matrixYearSel"),$("matrixMonthSel"),$("matrixStoreSel")].forEach(function(e){e.onchange=renderMatrix});
+  $("contestRefreshBtn").onclick=async function(){try{await loadEmpl(true);await loadStaff(true);buildContestSel(true);renderContest()}catch(e){}};
+  $("matrixRefreshBtn").onclick=async function(){try{await loadEmpl(true);await loadStaff(true);buildMatrixSel(true);renderMatrix()}catch(e){}};
+  $("contestRace").addEventListener("click",function(e){var row=e.target.closest&&e.target.closest(".raceRow");if(!row)return;toggleContestSeller(Number(row.getAttribute("data-i")),row);});
 
   $("financeYearSel").onchange=function(){syncFinanceMonthOpts();saveFinanceFilters();renderFinance()};
   $("financeMonthSel").onchange=function(){saveFinanceFilters();renderFinance()};
@@ -489,7 +538,7 @@ function wireUI(){
 }
 
 // NAV
-function pageToReportKey(p){return({sales:"sales",staff:"staff",finance:"finance",marketing:"marketing",empl:"empl",ecom:"ecom"})[p]||""}
+function pageToReportKey(p){return({sales:"sales",staff:"staff",finance:"finance",marketing:"marketing",empl:"empl",ecom:"ecom",contest:"contest",matrix:"matrix"})[p]||""}
 function guardPageAccess(p){
   var reportKey=pageToReportKey(p);
   if(!reportKey)return true;
@@ -500,7 +549,7 @@ function guardPageAccess(p){
 async function navigateTo(p){
   if(p!=="home"&&!guardPageAccess(p)){p="home"}
   activePage=p;
-  ["pageHome","pageSales","pageStaff","pageFinance","pageMarketing","pageEmpl","pageEcom"].forEach(function(id){$(id).classList.remove("active")});
+  ["pageHome","pageSales","pageStaff","pageFinance","pageMarketing","pageEmpl","pageEcom","pageContest","pageMatrix"].forEach(function(id){$(id).classList.remove("active")});
   $("salesTabs").style.display="none";
   if(p==="home"){$("pageHome").classList.add("active");$("pageTitle").textContent="Bugatti Analytics";$("subtitle").innerHTML='<span class="muted">Профиль:</span> <strong>'+esc(USER_NAME||"—")+'</strong> <span class="muted">· Роль:</span> <strong>'+esc(roleLabel())+'</strong>'+(USER_STORE?' <span class="muted">· Магазин:</span> <strong>'+esc(USER_STORE)+'</strong>':'');applyRoleUI();updateHomeStatuses();return}
   if(p==="sales"){$("pageSales").classList.add("active");$("salesTabs").style.display=canUseSalesMonthly()?"":"none";$("pageTitle").textContent="Планы продаж";if(!canUseSalesMonthly())activeView="daily";if(!hasSalesMeta()){try{await loadSales(false);buildSalesSel(false)}catch(e){}}renderSales();return}
@@ -509,6 +558,8 @@ async function navigateTo(p){
   if(p==="marketing"){$("pageMarketing").classList.add("active");$("pageTitle").textContent="Маркетинг";if(!hasMktMeta()){try{await loadMkt(false);buildMktSel(false)}catch(e){}}renderMkt();return}
   if(p==="empl"){$("pageEmpl").classList.add("active");$("pageTitle").textContent="Аналитика сотрудников";applyRoleUI();if(!hasEmplMeta()){try{await loadEmpl(false);buildEmplSel(false)}catch(e){}}renderEmpl();return}
   if(p==="ecom"){$("pageEcom").classList.add("active");$("pageTitle").textContent="E-commerce";if(!hasStaffMeta()){try{await loadStaff(false)}catch(e){}}buildEcomSel(!!$("ecomYearSel").value);renderEcom();return}
+  if(p==="contest"){$("pageContest").classList.add("active");$("pageTitle").textContent="Конкурс продавцов";if(!hasEmplMeta()){try{await loadEmpl(false)}catch(e){}}if(!hasStaffMeta()){try{await loadStaff(false)}catch(e){}}buildContestSel(!!$("contestYearSel").value);renderContest();return}
+  if(p==="matrix"){$("pageMatrix").classList.add("active");$("pageTitle").textContent="Бренды × продавцы";if(!hasEmplMeta()){try{await loadEmpl(false)}catch(e){}}if(!hasStaffMeta()){try{await loadStaff(false)}catch(e){}}buildMatrixSel(!!$("matrixYearSel").value);renderMatrix();return}
 }
 
 function updateHomeStatuses(){
@@ -536,6 +587,13 @@ function updateHomeStatuses(){
   var ed="";
   if(hasEmplMeta()){var ec=EMPL_RAW.length,ep=EMPL_PLANS.length,es=(EMPL_META.sellers||[]).length,est=(EMPL_META.stores||[]).length;ed='<span class="st-ok">'+ec+' записей</span> · '+es+' продавцов · '+est+' маг.';if(!ec)ed='<span class="st-warn">Мета ОК, но 0 записей</span>'}
   setStatus2("empl",$("emplStatusDot"),$("emplStatusText"),$("emplStatusDetail"),hasEmplMeta(),EMPL_GAS_URL,ed);
+
+  // Конкурс и матрица считаются по двум выгрузкам сразу
+  var cd="",cok=hasEmplMeta()&&hasStaffMeta();
+  if(cok)cd='<span class="st-ok">'+EMPL_RAW.length+' записей</span> · бренды + онлайн';
+  else if(hasEmplMeta())cd='<span class="st-warn">Нет данных об онлайн-продажах</span>';
+  setStatus2("contest",$("contestStatusDot"),$("contestStatusText"),$("contestStatusDetail"),cok,EMPL_GAS_URL,cd);
+  setStatus2("matrix",$("matrixStatusDot"),$("matrixStatusText"),$("matrixStatusDetail"),cok,EMPL_GAS_URL,cd);
 }
 function setStatus2(k,dot,txt,detail,loaded,url,dataInfo){
   // Loading state
@@ -911,6 +969,56 @@ function buildEcomReport(y,m){
     netSales:r2(netSales)
   };
 }
+
+// CONTEST / MATRIX SELECTORS
+// Магазины после объединения Астаны, в порядке убывания числа продаж за месяц.
+function contestStoreList(y,m){
+  var cnt={};
+  contestRows(y,m).forEach(function(r){
+    if(String(r.operation||"").trim()!=="Продажа")return;
+    var st=contestStore(r.store);if(st)cnt[st]=(cnt[st]||0)+1;
+  });
+  return Object.keys(cnt).sort(function(a,b){return cnt[b]-cnt[a]||a.localeCompare(b,"ru")});
+}
+function fillPeriodSel(yearSel,monthSel,keep){
+  var ys=(EMPL_META&&EMPL_META.years||[]).slice().map(Number).filter(Boolean).sort(function(a,b){return b-a});
+  var ms=(EMPL_META&&EMPL_META.months||[]).slice().sort(function(a,b){return Number(a.month)-Number(b.month)});
+  var py=$(yearSel).value,pm=$(monthSel).value;
+  $(yearSel).innerHTML=ys.map(function(y){return'<option value="'+y+'">'+y+'</option>'}).join("");
+  $(monthSel).innerHTML=ms.map(function(m){return'<option value="'+Number(m.month)+'">'+esc(m.monthName||monthNameRu(m.month))+'</option>'}).join("");
+  if(keep){if(py)$(yearSel).value=py;if(pm)$(monthSel).value=pm}
+  else{
+    if(ys.length)$(yearSel).value=String(ys[0]);
+    var nm=new Date().getMonth()+1;
+    if(ms.some(function(m){return Number(m.month)===nm}))$(monthSel).value=String(nm);
+    else if(ms.length)$(monthSel).value=String(ms[ms.length-1].month);
+  }
+}
+// Конкурс общесетевой: фильтр магазина не запирается ролью, по умолчанию — вся сеть.
+function buildContestSel(keep){
+  if(!hasEmplMeta())return;
+  fillPeriodSel("contestYearSel","contestMonthSel",keep);
+  var ps=$("contestStoreSel").value;
+  var y=Number($("contestYearSel").value||0),m=Number($("contestMonthSel").value||0);
+  $("contestStoreSel").innerHTML='<option value="__all__">Вся сеть</option>'
+    +contestStoreList(y,m).map(function(s){return'<option value="'+esc(s)+'">'+esc(s)+'</option>'}).join("");
+  if(keep&&ps)$("contestStoreSel").value=ps;
+}
+// Матрица по умолчанию открывается на самом крупном магазине.
+function buildMatrixSel(keep){
+  if(!hasEmplMeta())return;
+  fillPeriodSel("matrixYearSel","matrixMonthSel",keep);
+  var ps=$("matrixStoreSel").value;
+  var y=Number($("matrixYearSel").value||0),m=Number($("matrixMonthSel").value||0);
+  var list=contestStoreList(y,m);
+  $("matrixStoreSel").innerHTML=list.map(function(s){return'<option value="'+esc(s)+'">'+esc(s)+'</option>'}).join("")
+    +'<option value="__all__">Вся сеть</option>';
+  if(keep&&ps)$("matrixStoreSel").value=ps;
+  else if(list.length)$("matrixStoreSel").value=list[0];
+}
+function renderContest(){}
+function renderMatrix(){}
+function toggleContestSeller(i,row){}
 
 // ===== CONTEST CORE START =====
 // Конкурс продавцов по брендам. Спека:
@@ -1417,6 +1525,8 @@ function applyRoleUI(){
   if($("goMarketing"))$("goMarketing").style.display=canAccessReport("marketing")?"":"none";
   if($("goEmpl"))$("goEmpl").style.display=canAccessReport("empl")?"":"none";
   if($("goEcom"))$("goEcom").style.display=canAccessReport("ecom")?"":"none";
+  if($("goContest"))$("goContest").style.display=canAccessReport("contest")?"":"none";
+  if($("goMatrix"))$("goMatrix").style.display=canAccessReport("matrix")?"":"none";
 
   $("btnChangeCode").textContent="Профиль";
 
