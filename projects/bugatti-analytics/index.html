@@ -912,6 +912,49 @@ function buildEcomReport(y,m){
   };
 }
 
+// ===== CONTEST CORE START =====
+// Конкурс продавцов по брендам. Спека:
+// docs/superpowers/specs/2026-07-25-bugatti-seller-brand-contest-design.md
+var CONTEST_PRIZE=50000;
+// Один человек, записанный в таблице по-разному
+var CONTEST_SELLER_ALIAS={"асемгуль астана":"Асемгуль Ж. Астана","жасмин астана":"Жасмин Е. Астана","феруза":"Феруза А.","данияр":"Данияр Т.","айлен":"Айлен А."};
+// Мусорная запись-продавец
+var CONTEST_SELLER_SKIP={"удаленный в":1};
+// Астана и Above Астана — одна команда
+var CONTEST_STORE_ALIAS={"above астана":"Астана"};
+
+function contestSeller(s){var n=norm(s);return CONTEST_SELLER_ALIAS[n]||String(s||"").trim()}
+function contestStore(s){var n=norm(s);return CONTEST_STORE_ALIAS[n]||String(s||"").trim()}
+
+// Бренд есть только в EMPL_RAW, флаг онлайн-продажи — только в STAFF_RAW.
+// Обе выгрузки читают одну таблицу, строки сходятся по этому ключу один-в-один.
+function contestRowKey(r){
+  return [String(r.checkNumber||"").trim(),norm(r.parent),norm(r.seller),
+    Math.round(Number(r.salesAmount)||0),Number(r.year),Number(r.monthNum),
+    String(r.operation||"").trim()].join("|");
+}
+function contestEcomKeys(){
+  var s={};
+  (typeof STAFF_RAW!=="undefined"?STAFF_RAW:[]).forEach(function(r){
+    if(Number(r.ecom))s[contestRowKey(r)]=1;
+  });
+  return s;
+}
+// Строки, участвующие в зачёте. Возвраты остаются — их вычитают дальше.
+function contestRows(y,m){
+  var ecom=contestEcomKeys();
+  return (typeof EMPL_RAW!=="undefined"?EMPL_RAW:[]).filter(function(r){
+    if(Number(r.year)!==y||Number(r.monthNum)!==m)return false;
+    if(norm(r.parent)==="сертификат")return false;
+    if(Number(r.sellersInCheck)>1)return false;
+    if(!String(r.brand||"").trim())return false;
+    if(CONTEST_SELLER_SKIP[norm(r.seller)])return false;
+    if(ecom[contestRowKey(r)])return false;
+    return true;
+  });
+}
+// ===== CONTEST CORE END =====
+
 // ====== STAFF REPORT ======
 // Зачтённая продавцу сумма с учётом e-commerce (повторяет колонку «Окончательный остаток» в таблице):
 // продажа: ecom=100 → 0 (полностью онлайн, продавцу не в зачёт); ecom=50 → половина; иначе вся сумма. Возврат — без изменений.
