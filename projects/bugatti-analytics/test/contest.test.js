@@ -216,3 +216,54 @@ test('объём отобранных строк закреплён — филь
     jun.filter(r => String(r.operation).trim() === 'Возврат').length, 67,
     'изменилось число возвратов за июнь');
 });
+
+test('матрица Аутлета: размерность и содержимое', () => {
+  const mx = core.buildBrandMatrix(2026, 7, 'Аутлет');
+  assert.strictEqual(mx.sellers.length, 6, 'ожидалось 6 продавцов Аутлета');
+  assert.strictEqual(mx.sellers[0].seller, 'Зарина К.');
+  assert.strictEqual(mx.rows.length, 69, 'ожидалось 69 брендов в Аутлете');
+  const first = mx.rows[0];
+  assert.strictEqual(first.cells.length, mx.sellers.length, 'ширина строки не равна числу столбцов');
+  assert.ok(first.total >= mx.rows[mx.rows.length - 1].total, 'бренды не отсортированы по убыванию');
+});
+
+test('итоговая строка матрицы сходится с рейтингом', () => {
+  ['Аутлет', 'Астана', 'Мира', 'Абайка', 'Есентай', 'Above&Beyond'].forEach(store => {
+    const mx = core.buildBrandMatrix(2026, 7, store);
+    const rep = core.buildContestReport(2026, 7, store);
+    assert.deepStrictEqual(mx.totals, rep.rows.map(r => r.brands),
+      'итоги матрицы разошлись с рейтингом: ' + store);
+    assert.deepStrictEqual(mx.sellers.map(s => s.seller), rep.rows.map(r => r.seller),
+      'порядок столбцов разошёлся с рейтингом: ' + store);
+  });
+});
+
+test('сумма ячеек строки равна total бренда', () => {
+  const mx = core.buildBrandMatrix(2026, 7, 'Аутлет');
+  mx.rows.forEach(r => {
+    const s = r.cells.reduce((a, b) => a + b, 0);
+    assert.strictEqual(s, r.total, 'сумма ячеек не сошлась с total у ' + r.brand);
+  });
+});
+
+test('число ненулевых ячеек в столбце равно числу брендов продавца', () => {
+  const mx = core.buildBrandMatrix(2026, 7, 'Аутлет');
+  mx.sellers.forEach((s, i) => {
+    const filled = mx.rows.filter(r => r.cells[i] > 0).length;
+    assert.strictEqual(filled, s.brands, 'столбец не сошёлся у ' + s.seller);
+  });
+});
+
+test('матрица всей сети собирается целиком', () => {
+  const mx = core.buildBrandMatrix(2026, 7, '__all__');
+  assert.strictEqual(mx.sellers.length, 39);
+  assert.strictEqual(mx.rows.length, 126, 'ожидалось 126 брендов по сети');
+  assert.strictEqual(mx.totals[0], 42);
+});
+
+test('пустой период даёт пустую матрицу', () => {
+  const mx = core.buildBrandMatrix(2026, 1, '__all__');
+  assert.deepStrictEqual(mx.sellers, []);
+  assert.deepStrictEqual(mx.rows, []);
+  assert.deepStrictEqual(mx.totals, []);
+});

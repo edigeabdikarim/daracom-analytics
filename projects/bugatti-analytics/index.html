@@ -992,6 +992,30 @@ function buildContestReport(y,m,storeFilter){
     maxBrands:list.length?list[0].brands:0,
     leader:list.length?list[0]:null};
 }
+// Матрица бренды × продавцы. Столбцы и итоги берутся из рейтинга,
+// поэтому нижняя строка матрицы всегда сходится с «Гонкой».
+function buildBrandMatrix(y,m,storeFilter){
+  var rep=buildContestReport(y,m,storeFilter);
+  var sellers=rep.rows;
+  var brands={};
+  sellers.forEach(function(s,i){
+    s.brandList.forEach(function(b){
+      if(!brands[b.brand]){
+        var cells=[];for(var k=0;k<sellers.length;k++)cells.push(0);
+        brands[b.brand]={brand:b.brand,total:0,cells:cells};
+      }
+      brands[b.brand].cells[i]=b.qty;
+      brands[b.brand].total+=b.qty;
+    });
+  });
+  var rows=Object.keys(brands).map(function(b){return brands[b]})
+    .sort(function(a,b){return b.total-a.total||a.brand.localeCompare(b.brand,"ru")});
+  return{
+    sellers:sellers.map(function(s){return{seller:s.seller,brands:s.brands}}),
+    rows:rows,
+    totals:sellers.map(function(s){return s.brands})
+  };
+}
 // ===== CONTEST CORE END =====
 
 // ====== STAFF REPORT ======
