@@ -82,9 +82,26 @@ test('toggleContestSeller реализован', () => {
   assert.ok(body.includes('raceDetail'), 'toggleContestSeller не строит блок с брендами');
 });
 
-test('в гонке не выводятся суммы выручки', () => {
-  assert.ok(!/money\(/.test(fnBody('renderContest')),
-    'renderContest выводит денежные суммы — по спеке нельзя');
-  assert.ok(!/money\(/.test(fnBody('toggleContestSeller')),
-    'раскрытие брендов выводит денежные суммы — по спеке нельзя');
+// Одного money( мало: призовой фонд рисуется как intF(CONTEST_PRIZE)+" ₸",
+// значит и выручку можно вывести мимо money(). Сторожим сам источник — поле .sum
+// из buildContestReport: в этих разделах к нему обращаться нечем.
+test('в гонке и матрице не выводятся суммы выручки', () => {
+  ['renderContest', 'toggleContestSeller', 'renderMatrix'].forEach(name => {
+    const body = fnBody(name);
+    assert.ok(body, 'функция ' + name + ' не найдена');
+    assert.ok(!/money\(/.test(body),
+      name + ' выводит денежные суммы — по спеке нельзя');
+    assert.ok(!/\.sum\b/.test(body),
+      name + ' обращается к полю .sum — суммы выручки по спеке нельзя');
+  });
+});
+
+test('renderMatrix реализован, а не заглушка', () => {
+  const body = fnBody('renderMatrix');
+  assert.ok(body, 'функция renderMatrix не найдена');
+  assert.ok(body.length > 200, 'renderMatrix всё ещё пустая заглушка');
+  assert.ok(body.includes('buildBrandMatrix'), 'renderMatrix не вызывает расчёт');
+  assert.ok(body.includes('matrixHead') && body.includes('matrixBody'), 'renderMatrix не заполняет таблицу');
+  assert.ok(body.includes('total-row'), 'нет итоговой строки');
+  assert.ok(!/money\(/.test(body), 'renderMatrix выводит денежные суммы — по спеке нельзя');
 });

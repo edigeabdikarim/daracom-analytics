@@ -1033,13 +1033,15 @@ function renderContest(){
   var y=Number($("contestYearSel").value||0),m=Number($("contestMonthSel").value||0);
   var st=$("contestStoreSel").value||"__all__";
   if(!y||!m){
-    $("subtitle").innerHTML='<span class="muted">Выберите период</span>';
+    $("subtitle").innerHTML='<span class="muted">Выбери период</span>';
     $("contestKpi").innerHTML="";$("contestRace").innerHTML="";
     $("contestEmpty").style.display="none";return;
   }
   var rep=buildContestReport(y,m,st);
   $("pageContest")._rep=rep;
-  $("subtitle").innerHTML='<span class="muted">Период:</span> <strong>'+esc(monthNameRu(m))+' '+y+'</strong>';
+  var stLabel=st==="__all__"?"Вся сеть":st;
+  $("subtitle").innerHTML='<span class="muted">Период:</span> <strong>'+esc(monthNameRu(m))+' '+y
+    +'</strong> <span class="muted">· Магазин:</span> <strong>'+esc(stLabel)+'</strong>';
   var lead=rep.leader?esc(rep.leader.seller):"—";
   var leadStore=rep.leader?esc(rep.leader.store):"";
   $("contestKpi").innerHTML=[
@@ -1062,7 +1064,38 @@ function renderContest(){
       +'<span class="raceVal">'+intF(r.brands)+'</span></div>';
   }).join("");
 }
-function renderMatrix(){}
+function renderMatrix(){
+  var y=Number($("matrixYearSel").value||0),m=Number($("matrixMonthSel").value||0);
+  var st=$("matrixStoreSel").value||"__all__";
+  if(!y||!m){
+    $("subtitle").innerHTML='<span class="muted">Выбери период</span>';
+    $("matrixHead").innerHTML="";$("matrixBody").innerHTML="";
+    $("matrixEmpty").style.display="none";return;
+  }
+  var mx=buildBrandMatrix(y,m,st);
+  var stLabel=st==="__all__"?"Вся сеть":st;
+  $("subtitle").innerHTML='<span class="muted">Период:</span> <strong>'+esc(monthNameRu(m))+' '+y
+    +'</strong> <span class="muted">· Магазин:</span> <strong>'+esc(stLabel)+'</strong>';
+  if(!mx.rows.length){
+    $("matrixHead").innerHTML="";$("matrixBody").innerHTML="";
+    $("matrixEmpty").style.display="";return;
+  }
+  $("matrixEmpty").style.display="none";
+  $("matrixHead").innerHTML='<th>Бренд</th>'
+    +mx.sellers.map(function(s){return'<th class="right">'+esc(s.seller)+'</th>'}).join("");
+  var body=mx.rows.map(function(r){
+    return '<tr><td>'+esc(r.brand)+'</td>'
+      +r.cells.map(function(c){
+        return c>0?'<td class="right">'+intF(c)+'</td>':'<td class="right zero">—</td>';
+      }).join("")+'</tr>';
+  }).join("");
+  // Итоговая строка считает БРЕНДЫ (совпадает с «Гонкой»), а ячейки выше — штуки.
+  // Общего числа по строке нет намеренно: сложить разные единицы нечем.
+  body+='<tr class="total-row"><td><strong>Всего брендов</strong></td>'
+    +mx.totals.map(function(t){return'<td class="right"><strong>'+intF(t)+'</strong></td>'}).join("")
+    +'</tr>';
+  $("matrixBody").innerHTML=body;
+}
 function toggleContestSeller(i,row){
   var nx=row.nextElementSibling;
   if(nx&&nx.classList.contains("raceDetail")){nx.parentNode.removeChild(nx);return}
