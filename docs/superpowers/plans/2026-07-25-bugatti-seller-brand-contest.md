@@ -893,12 +893,27 @@ function pageToReportKey(p){return({sales:"sales",staff:"staff",finance:"finance
 После строки с `[$("ecomYearSel"),$("ecomMonthSel")]...` (строка 427) добавить:
 
 ```js
-  [$("contestYearSel"),$("contestMonthSel"),$("contestStoreSel")].forEach(function(e){e.onchange=renderContest});
-  [$("matrixYearSel"),$("matrixMonthSel"),$("matrixStoreSel")].forEach(function(e){e.onchange=renderMatrix});
+  // Смена периода пересобирает список магазинов: в другом месяце состав магазинов иной.
+  // Смена самого магазина только перерисовывает.
+  [$("contestYearSel"),$("contestMonthSel")].forEach(function(e){e.onchange=function(){buildContestSel(true);renderContest()}});
+  $("contestStoreSel").onchange=renderContest;
+  [$("matrixYearSel"),$("matrixMonthSel")].forEach(function(e){e.onchange=function(){buildMatrixSel(true);renderMatrix()}});
+  $("matrixStoreSel").onchange=renderMatrix;
   $("contestRefreshBtn").onclick=async function(){try{await loadEmpl(true);await loadStaff(true);buildContestSel(true);renderContest()}catch(e){}};
   $("matrixRefreshBtn").onclick=async function(){try{await loadEmpl(true);await loadStaff(true);buildMatrixSel(true);renderMatrix()}catch(e){}};
   $("contestRace").addEventListener("click",function(e){var row=e.target.closest&&e.target.closest(".raceRow");if(!row)return;toggleContestSeller(Number(row.getAttribute("data-i")),row);});
 ```
+
+- [ ] **Step 9a: Научить кнопку «Проверить снова» новым разделам**
+
+В `wireUI` найти обработчик `$("btnRetry").onclick` — он перебирает `activePage` для существующих разделов. Дописать две ветки по образцу ветки `ecom`, иначе при сетевой ошибке на новой странице главная кнопка модалки ничего не делает:
+
+```js
+    if(activePage==="contest"){await loadEmpl(true);await loadStaff(true);buildContestSel(true);renderContest();return}
+    if(activePage==="matrix"){await loadEmpl(true);await loadStaff(true);buildMatrixSel(true);renderMatrix();return}
+```
+
+Точное место и форму врезки смотреть по существующим веткам в этом обработчике — они могут отличаться отступами и порядком.
 
 - [ ] **Step 10: Показывать карточки по роли**
 
@@ -947,6 +962,9 @@ function buildContestSel(keep){
   $("contestStoreSel").innerHTML='<option value="__all__">Вся сеть</option>'
     +contestStoreList(y,m).map(function(s){return'<option value="'+esc(s)+'">'+esc(s)+'</option>'}).join("");
   if(keep&&ps)$("contestStoreSel").value=ps;
+  // Присваивание отсутствующего значения браузер молча гасит в "" — проверяем результат,
+  // иначе контрол выглядит пустым, а отчёт молча считается по всей сети
+  if(!$("contestStoreSel").value)$("contestStoreSel").value="__all__";
 }
 // Матрица по умолчанию открывается на самом крупном магазине.
 function buildMatrixSel(keep){
@@ -958,7 +976,9 @@ function buildMatrixSel(keep){
   $("matrixStoreSel").innerHTML=list.map(function(s){return'<option value="'+esc(s)+'">'+esc(s)+'</option>'}).join("")
     +'<option value="__all__">Вся сеть</option>';
   if(keep&&ps)$("matrixStoreSel").value=ps;
-  else if(list.length)$("matrixStoreSel").value=list[0];
+  // Прежний магазин мог исчезнуть из нового месяца — тогда присваивание даёт "",
+  // и список выглядит пустым. Проверяем результат, а не наличие прежнего значения.
+  if(!$("matrixStoreSel").value&&list.length)$("matrixStoreSel").value=list[0];
 }
 function renderContest(){}
 function renderMatrix(){}
