@@ -953,6 +953,40 @@ function contestRows(y,m){
     return true;
   });
 }
+// Рейтинг конкурса. storeFilter: название магазина либо "__all__"/"" — вся сеть.
+function buildContestReport(y,m,storeFilter){
+  var agg={};
+  contestRows(y,m).forEach(function(r){
+    var s=contestSeller(r.seller),b=String(r.brand||"").trim(),st=contestStore(r.store);
+    var d=String(r.operation||"").trim()==="Продажа"?1:-1;
+    if(!agg[s])agg[s]={seller:s,brand:{},units:0,sum:0,stores:{}};
+    var a=agg[s];
+    a.brand[b]=(a.brand[b]||0)+d;
+    a.units+=d;
+    a.sum+=(Number(r.salesAmount)||0)*d;
+    if(d>0)a.stores[st]=(a.stores[st]||0)+1;
+  });
+  var list=Object.keys(agg).map(function(s){
+    var a=agg[s];
+    var bl=Object.keys(a.brand).filter(function(b){return a.brand[b]>0})
+      .map(function(b){return{brand:b,qty:a.brand[b]}})
+      .sort(function(x,z){return z.qty-x.qty||x.brand.localeCompare(z.brand,"ru")});
+    var st=Object.keys(a.stores).sort(function(x,z){return a.stores[z]-a.stores[x]})[0]||"—";
+    return{seller:a.seller,store:st,brands:bl.length,units:a.units,sum:Math.round(a.sum),brandList:bl};
+  }).filter(function(x){return x.brands>0});
+  if(storeFilter&&storeFilter!=="__all__"){
+    list=list.filter(function(x){return norm(x.store)===norm(storeFilter)});
+  }
+  list.sort(function(a,b){return b.brands-a.brands||b.units-a.units||b.sum-a.sum});
+  var place=0;
+  list.forEach(function(x,i){
+    if(i===0||x.brands!==list[i-1].brands)place=i+1;
+    x.place=place;
+  });
+  return{rows:list,participants:list.length,
+    maxBrands:list.length?list[0].brands:0,
+    leader:list.length?list[0]:null};
+}
 // ===== CONTEST CORE END =====
 
 // ====== STAFF REPORT ======
