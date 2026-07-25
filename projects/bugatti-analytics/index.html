@@ -963,7 +963,9 @@ function buildContestReport(y,m,storeFilter){
     var a=agg[s];
     a.brand[b]=(a.brand[b]||0)+d;
     a.units+=d;
-    a.sum+=(Number(r.salesAmount)||0)*d;
+    // salesAmount у возврата уже отрицательный в самой выгрузке — умножать на d нельзя,
+    // знак перевернётся второй раз и возврат станет прибавлять выручку.
+    a.sum+=(Number(r.salesAmount)||0);
     if(d>0)a.stores[st]=(a.stores[st]||0)+1;
   });
   var list=Object.keys(agg).map(function(s){
@@ -975,7 +977,10 @@ function buildContestReport(y,m,storeFilter){
     return{seller:a.seller,store:st,brands:bl.length,units:a.units,sum:Math.round(a.sum),brandList:bl};
   }).filter(function(x){return x.brands>0});
   if(storeFilter&&storeFilter!=="__all__"){
-    list=list.filter(function(x){return norm(x.store)===norm(storeFilter)});
+    // x.store уже прошёл contestStore, фильтр приводим к тому же виду:
+    // иначе запрос по "Above Астана" не найдёт никого — там уже "Астана".
+    var sf=norm(contestStore(storeFilter));
+    list=list.filter(function(x){return norm(x.store)===sf});
   }
   list.sort(function(a,b){return b.brands-a.brands||b.units-a.units||b.sum-a.sum});
   var place=0;

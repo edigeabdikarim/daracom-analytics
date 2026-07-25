@@ -165,6 +165,45 @@ test('пустой период возвращает пустой отчёт, а
   assert.strictEqual(rep.leader, null);
 });
 
+test('sum — нетто за месяц, возврат уменьшает выручку', () => {
+  const rep = core.buildContestReport(2026, 7, '__all__');
+  const sumOf = name => rep.rows.find(r => r.seller === name).sum;
+  // знак возврата уже вшит в salesAmount выгрузки, второй раз его переворачивать нельзя
+  assert.strictEqual(sumOf('Зарина К.'), 4389500);
+  assert.strictEqual(sumOf('Сулейменова Жанара'), 10674351);
+  assert.strictEqual(sumOf('Гаухар Е.'), 7120100);
+  assert.strictEqual(sumOf('Айгерим'), 8713800);
+  assert.strictEqual(sumOf('Магда'), 12970893);
+
+  // свойство, ловящее именно двойной переворот знака: у продавца с возвратами
+  // нетто обязано быть меньше суммы одних только его продаж
+  const own = {};
+  core.contestRows(2026, 7).forEach(r => {
+    const s = core.contestSeller(r.seller);
+    if (!own[s]) own[s] = { sold: 0, returned: 0 };
+    const a = Number(r.salesAmount) || 0;
+    if (String(r.operation).trim() === 'Продажа') own[s].sold += a;
+    else own[s].returned += a;
+  });
+  const withReturns = rep.rows.filter(r => own[r.seller].returned < 0);
+  assert.strictEqual(withReturns.length, 25, 'изменилось число продавцов с возвратами за июль');
+  withReturns.forEach(r => {
+    assert.ok(r.sum < own[r.seller].sold,
+      'у «' + r.seller + '» нетто ' + r.sum + ' не меньше суммы продаж ' + own[r.seller].sold +
+      ' — возврат прибавил выручку вместо того, чтобы её убавить');
+  });
+});
+
+test('фильтр по магазину понимает старое имя «Above Астана»', () => {
+  const merged = core.buildContestReport(2026, 7, 'Астана');
+  const legacy = core.buildContestReport(2026, 7, 'Above Астана');
+  assert.ok(merged.rows.length > 0, 'по «Астана» не нашлось ни одного продавца');
+  assert.deepStrictEqual(legacy.rows.map(r => r.seller), merged.rows.map(r => r.seller),
+    'старое имя магазина отфильтровало не тех, кого объединённое');
+  assert.ok(legacy.rows.every(r => r.store === 'Астана'));
+  assert.strictEqual(legacy.rows[0].place, 1, 'места внутри магазина не пересчитались');
+});
+
 test('объём отобранных строк закреплён — фильтр не должен резать лишнее', () => {
   const jul = core.contestRows(2026, 7);
   assert.strictEqual(jul.length, 2155, 'изменился объём отбора за июль');
