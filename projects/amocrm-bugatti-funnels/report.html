@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bugatti — Отчёт по воронке для руководства</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="vendor/echarts.min.js"></script>
+<style>
+  :root{
+    --ink:#23201C; --ink2:#3a352e; --paper:#F4F4F2; --card:#FFFFFF;
+    --camel:#B07D45; --camel-d:#8d6233; --pine:#2F5D54; --pine-bg:#e8f0ed;
+    --wine:#9A3B3B; --wine-bg:#f6e9e9; --amber:#b9842b; --amber-bg:#f9f0df;
+    --mut:#8A8275; --line:#e3e0d8; --line2:#d3cfc4;
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{margin:0;background:var(--paper);color:var(--ink);
+    font-family:"Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-size:14px;line-height:1.5}
+  .disp{font-family:"Archivo",sans-serif}
+  .wrap{max-width:1180px;margin:0 auto;padding:0 20px}
+  .stitch{height:0;border-top:2px dashed var(--camel);opacity:.5;margin:0}
+  /* header */
+  header.top{background:var(--ink);color:#f3efe7;position:sticky;top:0;z-index:50}
+  .top .wrap{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;padding:18px 20px}
+  .brand .ey{font-family:"Archivo";font-weight:700;font-size:11px;letter-spacing:.34em;text-transform:uppercase;color:var(--camel)}
+  .brand h1{font-family:"Archivo";font-weight:800;font-size:21px;letter-spacing:.01em;margin:3px 0 0;color:#fff}
+  .brand .sub{font-size:12px;color:#b3ab9c;margin-top:4px}
+  .ctrls{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+  .seg{display:inline-flex;background:#191712;border:1px solid #3a352e;border-radius:9px;overflow:hidden}
+  .seg button{font-family:"Archivo";font-weight:600;border:0;background:transparent;color:#9a9285;
+    padding:8px 13px;cursor:pointer;font-size:12px;letter-spacing:.04em;text-transform:uppercase;transition:.15s}
+  .seg button.on{background:var(--camel);color:#1c1813}
+  select{font-family:"Inter";padding:8px 12px;border:1px solid #3a352e;border-radius:9px;background:#191712;color:#e9e3d6;font-size:13px}
+  /* section */
+  section{padding:30px 0 6px}
+  .sec-head{display:flex;align-items:baseline;gap:12px;margin-bottom:16px;flex-wrap:wrap}
+  .sec-head .num{font-family:"Archivo";font-weight:800;font-size:13px;color:var(--camel);letter-spacing:.1em}
+  .sec-head h2{font-family:"Archivo";font-weight:700;font-size:19px;margin:0;letter-spacing:.01em}
+  .sec-head .note{font-size:12px;color:var(--mut);margin-left:auto;text-align:right;max-width:360px}
+  /* signal cards */
+  .signals{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+  @media(max-width:820px){.signals{grid-template-columns:1fr}}
+  .sig{background:var(--card);border:1px solid var(--line);border-left:5px solid var(--mut);border-radius:13px;padding:16px 18px;position:relative;overflow:hidden}
+  .sig.ok{border-left-color:var(--pine)} .sig.warn{border-left-color:var(--amber)} .sig.bad{border-left-color:var(--wine)}
+  .sig .lbl{font-family:"Archivo";font-weight:700;font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--mut)}
+  .sig .big{font-family:"Archivo";font-weight:800;font-size:38px;line-height:1.02;letter-spacing:-.02em;margin:6px 0 2px;font-variant-numeric:tabular-nums}
+  .sig.ok .big{color:var(--pine)} .sig.bad .big{color:var(--wine)} .sig.warn .big{color:var(--camel-d)}
+  .sig .cap{font-size:12px;color:var(--ink2)}
+  .sig .spark{height:36px;margin-top:8px}
+  .sig .trend{display:inline-flex;align-items:center;gap:5px;margin-top:9px;font-size:12px;font-weight:600;font-family:"Archivo";padding:3px 9px;border-radius:20px;background:var(--paper)}
+  .trend.up{color:var(--pine)} .trend.down{color:var(--wine)} .trend.flat{color:var(--mut)}
+  .sig .foot{font-size:11px;color:var(--mut);margin-top:9px;border-top:1px dashed var(--line2);padding-top:7px}
+  /* verdict */
+  .verdict{margin-top:16px;background:var(--card);border:1px solid var(--line);border-radius:13px;overflow:hidden}
+  .verdict .bar{height:3px;background:var(--camel)}
+  .verdict .in{padding:16px 20px;display:flex;gap:16px;align-items:flex-start}
+  .verdict .ic{font-family:"Archivo";font-weight:800;font-size:11px;letter-spacing:.16em;color:var(--camel-d);text-transform:uppercase;white-space:nowrap;padding-top:3px}
+  .verdict p{margin:0;font-size:15px;line-height:1.6}
+  .verdict b{color:var(--wine);font-weight:700} .verdict .pos{color:var(--pine);font-weight:700}
+  .hl{background:linear-gradient(transparent 62%,#f0dcc0 62%);padding:0 2px;font-weight:600}
+  /* card + chart */
+  .card{background:var(--card);border:1px solid var(--line);border-left:3px dashed var(--camel);border-radius:13px;padding:16px 18px}
+  .chart{width:100%}
+  .plate{margin-top:12px;background:var(--paper);border-radius:10px;padding:11px 14px;font-size:13px}
+  .plate.bad{background:var(--wine-bg)} .plate.ok{background:var(--pine-bg)}
+  .mini-ins{margin-top:12px;font-size:14px;line-height:1.55}
+  /* controls inline */
+  .iseg{display:inline-flex;background:var(--paper);border:1px solid var(--line);border-radius:8px;overflow:hidden}
+  .iseg button{font-family:"Archivo";font-weight:600;border:0;background:transparent;color:var(--mut);padding:6px 11px;cursor:pointer;font-size:11px;letter-spacing:.04em;text-transform:uppercase}
+  .iseg button.on{background:var(--ink);color:#fff}
+  .slider{display:flex;align-items:center;gap:9px;font-size:12px;color:var(--mut)}
+  input[type=range]{accent-color:var(--camel)}
+  .kpi3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:14px}
+  @media(max-width:700px){.kpi3{grid-template-columns:1fr}}
+  .loading{padding:80px;text-align:center;color:var(--mut)}
+  .err{margin:40px 0;background:var(--wine-bg);color:var(--wine);padding:18px;border-radius:12px}
+  code{background:#191712;color:#e9e3d6;padding:2px 7px;border-radius:5px;font-size:12px}
+  .tagn{font-size:11px;font-weight:600;color:var(--mut);background:var(--paper);padding:2px 8px;border-radius:20px}
+  footer{padding:30px 0 50px;color:var(--mut);font-size:11.5px;line-height:1.6}
+  @media print{header.top{position:static;background:#fff;color:#000}.seg,select,.iseg{display:none}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <div class="brand">
+      <div class="ey">Bugatti · AmoCRM</div>
+      <h1>Отчёт по воронке продаж</h1>
+      <div class="sub" id="meta">загрузка…</div>
+    </div>
+    <div class="ctrls">
+      <div class="seg" id="modeSeg">
+        <button data-mode="day">День</button>
+        <button data-mode="week">Неделя</button>
+        <button data-mode="month" class="on">Месяц</button>
+        <button data-mode="all">Всё</button>
+      </div>
+      <select id="periodSel"></select>
+    </div>
+  </div>
+</header>
+<div class="stitch"></div>
+<div class="wrap" id="app"><div class="loading">⏳ Загрузка данных…</div></div>
+
+<script>
+// ========================= СПРАВОЧНИКИ =========================
+const ST={UNSORTED:82087150,NEW:82087154,RET_IGNORE:82087166,RET_REAL:83878718,RET_CLOSED:83878722,
+  BLOG_MARK:83932038,OFFLINE:82098450,INVOICE:82098454,ONWAY:82316442,WAITING:82586270,
+  TO_OFFLINE:83931798,BLOG:83931862,WON:142,LOST:143};
+const STAGE={[ST.UNSORTED]:"Неразобранное",[ST.NEW]:"Новая заявка",[ST.RET_IGNORE]:"Вернулся с игнора",
+  [ST.RET_REAL]:"Вернулся с реализовано",[ST.RET_CLOSED]:"Вернулся с закрытых",[ST.BLOG_MARK]:"Отметки блогеров",
+  [ST.OFFLINE]:"Оффлайн / резерв",[ST.INVOICE]:"Счёт выставлен/оплачен",[ST.ONWAY]:"В пути",
+  [ST.WAITING]:"Ожидание ответа",[ST.TO_OFFLINE]:"Передали в оффлайн",[ST.BLOG]:"Блогеры/стилисты",
+  [ST.WON]:"Успешно реализовано",[ST.LOST]:"Закрыто и не реализовано"};
+const CHANNELS=[
+  {key:"Above",match:t=>/above/i.test(t)},{key:"Bgt Disc",match:t=>/bgt disc|buggati disc/i.test(t)},
+  {key:"WZ",match:t=>/wz/i.test(t)},{key:"Bgt Alm",match:t=>/bgt alm/i.test(t)},
+  {key:"Entiere",match:t=>/entiere/i.test(t)},{key:"Bgt Ast",match:t=>/bgt ast/i.test(t)}];
+const IGNORE_TAG=t=>/блогер|таргет|каспи/i.test(t);
+const SILENCE="Не отвечает 7 дн", EMOJI="Реакция эмодзи/отметка", NONTARGET="Нецелевой", TESTR="Тест";
+const AVG_CHECK=43500;
+// причины закрытия → корзина, шанс возврата, цвет
+const CLOSE_CFG=[
+  {r:SILENCE,    bucket:"Дожим",   chance:0.15, type:"процесс", color:"#B07D45", rec:"Запустить реактивацию замолчавших: автонапоминание на 3-й и 7-й день, «тёплых» — в офлайн."},
+  {r:EMOJI,      bucket:"Дожим",   chance:0.05, type:"процесс", color:"#B07D45", rec:"Настроить автоотсев реакций-эмодзи, чтобы не засорять воронку и время менеджеров."},
+  {r:"Нет размера",        bucket:"Склад", chance:0.40, type:"склад",   color:"#b9842b", rec:"Собрать размерную матрицу спроса и предзаказ по ходовым размерам."},
+  {r:"Товар не в наличии", bucket:"Склад", chance:0.40, type:"склад",   color:"#b9842b", rec:"Завести предзаказ/уведомление о поступлении вместо отказа."},
+  {r:"Дорого",             bucket:"Условия",chance:0.20, type:"условия", color:"#2F5D54", rec:"Предлагать рассрочку и акции в момент сомнения, а не после ухода."},
+  {r:"Рассрочка/кредит",   bucket:"Условия",chance:0.25, type:"условия", color:"#2F5D54", rec:"Подключить больше банков-партнёров по рассрочке, упростить оформление."},
+  {r:NONTARGET,  bucket:"База",    chance:0.03, type:"таргетинг", color:"#8A8275", rec:"Уточнить таргетинг рекламы — много нецелевых обращений."}
+];
+const NOISE_REASONS=[EMOJI,NONTARGET,TESTR];
+
+// ========================= УТИЛИТЫ =========================
+const fmtN=n=>(Math.round(n||0)).toLocaleString("ru-RU");
+const fmtM=n=>(Math.round(n||0)).toLocaleString("ru-RU")+" ₸";
+const fmtMlnK=n=>{n=n||0; return n>=1e6?(n/1e6).toFixed(2).replace(".",",")+" млн ₸":fmtM(n);};
+const pct=(a,b)=>b>0?100*a/b:0;
+const fmtP=x=>x.toFixed(x<10?1:0).replace(".",",")+"%";
+const has=(t,re)=>t&&t.some(x=>re.test(x));
+const chOf=tags=>{if(!tags)return null;for(const c of CHANNELS)for(const t of tags){if(IGNORE_TAG(t))continue;if(c.match(t))return c.key;}return null;};
+const monKey=ts=>{const d=new Date(ts*1000);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0");};
+const monLabel=k=>{const[y,m]=k.split("-");return["янв","фев","мар","апр","май","июн","июл","авг","сен","окт","ноя","дек"][+m-1]+" "+y.slice(2);};
+function dayKey(ts){const d=new Date(ts*1000);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
+
+let DATA=null,LEADS=null,EV=null,MONTHLY=null,curR=null;
+const CHARTS=[];
+function disposeCharts(){while(CHARTS.length){const c=CHARTS.pop();try{c.dispose();}catch(e){}}}
+const BASE={color:["#B07D45","#2F5D54","#9A3B3B","#b9842b","#8A8275"],
+  textStyle:{fontFamily:"Inter",color:"#23201C"},
+  tooltip:{backgroundColor:"#fff",borderColor:"#e3e0d8",borderWidth:1,textStyle:{color:"#23201C",fontFamily:"Inter"},extraCssText:"box-shadow:0 4px 16px rgba(35,32,28,.12);border-radius:8px"},
+  grid:{containLabel:true,left:6,right:14,top:14,bottom:6}};
+function makeChart(id,option,h){const el=document.getElementById(id);if(!el)return null;el.style.height=(h||300)+"px";
+  const c=echarts.init(el);c.setOption(Object.assign({},BASE,option));CHARTS.push(c);return c;}
+
+function stageAt(lead,T){if(lead.created>T)return null;const evs=EV[lead.id]||[];let s=null;
+  for(const e of evs){if(e.at<=T){s=e.to;}else{if(s===null)s=(e.from!=null?e.from:null);break;}}
+  if(s===null)s=evs.length?(evs[0].from!=null?evs[0].from:ST.UNSORTED):lead.status;return s;}
+
+// ========================= РАСЧЁТ ЗА ПЕРИОД =========================
+function compute(A,B){
+  const inP=t=>t>=A&&t<=B;
+  const blankCh=()=>({neu:0,rClosed:0,rReal:0,rIgnore:0,rOff:0,noiseEmoji:0,noiseNon:0,noiseTest:0});
+  const ch={};CHANNELS.forEach(c=>ch[c.key]=blankCh());const chNone=blankCh();
+  let newTotal=0,newOther=0;
+  const ret={[ST.RET_CLOSED]:0,[ST.RET_REAL]:0,[ST.RET_IGNORE]:0,offline:0};
+  const moveTo={};[ST.OFFLINE,ST.INVOICE,ST.ONWAY,ST.WAITING,ST.TO_OFFLINE,ST.WON,ST.LOST].forEach(s=>moveTo[s]=0);
+  let won=0,wonSum=0,lost=0,silence=0,robotSilence=0,wonNew=0,wonRet=0;
+  const offSet=new Set();
+  const closeBy={};CLOSE_CFG.forEach(c=>closeBy[c.r]=0);let closeTest=0,closeEmpty=0;
+  const react=[];
+  // когорта новых для воронки
+  const cohort={diag:0,waiting:0,result:0,lostC:0,total:0};
+  for(const l of LEADS){
+    const isRet=has(l.tags,/вернулся/i);
+    const cKey=chOf(l.tags), cObj=cKey?ch[cKey]:chNone;
+    if(inP(l.created)){
+      if(has(l.tags,/вернулся с закрыт/i)){ret[ST.RET_CLOSED]++;cObj.rClosed++;}
+      else if(has(l.tags,/вернулся с реализ/i)){ret[ST.RET_REAL]++;cObj.rReal++;}
+      else if(!isRet){
+        newTotal++;cKey?cObj.neu++:newOther++;
+        const cr=l.closeR;
+        if(cr===EMOJI)cObj.noiseEmoji++;else if(cr===NONTARGET)cObj.noiseNon++;else if(cr===TESTR)cObj.noiseTest++;
+        const evs=EV[l.id]||[];if(evs.length){const dt=evs[0].at-l.created;if(dt>=0&&dt<7*86400)react.push(dt);}
+        // когорта
+        cohort.total++;
+        const vis=new Set(evs.map(e=>e.to));
+        if(vis.has(ST.NEW)||vis.has(ST.OFFLINE)||vis.has(ST.INVOICE)||vis.has(ST.ONWAY)||vis.has(ST.WAITING)||vis.has(ST.TO_OFFLINE))cohort.diag++;
+        if(vis.has(ST.WAITING))cohort.waiting++;
+        if(vis.has(ST.WON)||vis.has(ST.TO_OFFLINE)||vis.has(ST.OFFLINE))cohort.result++;
+        if(l.status===ST.LOST)cohort.lostC++;
+      }
+    }
+    for(const e of (EV[l.id]||[])){
+      if(!inP(e.at))continue;
+      if(e.to===ST.RET_IGNORE){if(has(l.tags,/вернулся с оффлайн/i)){ret.offline++;cObj.rOff++;}else{ret[ST.RET_IGNORE]++;cObj.rIgnore++;}}
+      if(moveTo[e.to]!==undefined&&e.to!==ST.WON&&e.to!==ST.LOST)moveTo[e.to]++;
+      if(e.to===ST.TO_OFFLINE||e.to===ST.OFFLINE)offSet.add(l.id);
+      if(e.to===ST.LOST){moveTo[ST.LOST]++;lost++;
+        const sil=(e.from===ST.WAITING||l.closeR===SILENCE);if(sil)silence++;
+        if(e.from===ST.WAITING&&e.by===0)robotSilence++;
+        const cr=l.closeR;
+        if(cr===TESTR)closeTest++;else if(!cr)closeEmpty++;else if(closeBy[cr]!==undefined)closeBy[cr]++;
+      }
+      if(e.to===ST.WON){moveTo[ST.WON]++;won++;wonSum+=l.price||0;has(l.tags,/вернулся/i)?wonRet++:wonNew++;}
+    }
+  }
+  const retTotal=ret[ST.RET_CLOSED]+ret[ST.RET_REAL]+ret[ST.RET_IGNORE]+ret.offline;
+  const inbound=newTotal+retTotal;
+  react.sort((a,b)=>a-b);
+  const reactMed=react.length?react[Math.floor(react.length/2)]:0;
+  const reactFast=react.length?pct(react.filter(x=>x<3600).length,react.length):0;
+  // качество
+  let noise=0;CHANNELS.forEach(c=>{noise+=ch[c.key].noiseEmoji+ch[c.key].noiseNon+ch[c.key].noiseTest;});
+  noise+=chNone.noiseEmoji+chNone.noiseNon+chNone.noiseTest;
+  const live=newTotal-noise;
+  return{A,B,ch,chNone,newTotal,newOther,ret,retTotal,inbound,moveTo,won,wonSum,lost,silence,robotSilence,
+    wonNew,wonRet,offUniq:offSet.size,reactMed,reactFast,avgCheck:won>0?wonSum/won:0,
+    noise,live,closeBy,closeTest,closeEmpty,cohort};
+}
+
+// помесячные ряды (вся история)
+function buildMonthly(){
+  const m={};const get=k=>(m[k]=m[k]||{neu:0,rep:0,lost:0,won:0,silence:0,off:new Set()});
+  for(const l of LEADS){
+    if(has(l.tags,/вернулся с закрыт/i)||has(l.tags,/вернулся с реализ/i))get(monKey(l.created)).rep++;
+    else if(!has(l.tags,/вернулся/i))get(monKey(l.created)).neu++;
+    for(const e of (EV[l.id]||[])){const o=get(monKey(e.at));
+      if(e.to===ST.RET_IGNORE)o.rep++;
+      if(e.to===ST.WON)o.won++;
+      if(e.to===ST.LOST){o.lost++;if(e.from===ST.WAITING||l.closeR===SILENCE)o.silence++;}
+      if(e.to===ST.TO_OFFLINE||e.to===ST.OFFLINE)o.off.add(l.id);}
+  }
+  const keys=Object.keys(m).sort();
+  const genMon=monKey(DATA.generated);const firstMon=keys[0];
+  return keys.map(k=>({k,label:monLabel(k),neu:m[k].neu,rep:m[k].rep,inb:m[k].neu+m[k].rep,
+    lost:m[k].lost,won:m[k].won,silence:m[k].silence,off:m[k].off.size,
+    partial:(k===genMon||k===firstMon)}));
+}
+
+// ========================= ТРЕНД-ЧИП =========================
+function trendChip(cur,prev,invert){
+  if(prev==null||prev===0)return `<span class="trend flat">— нет пред. периода</span>`;
+  const d=pct(cur-prev,prev);const ar=d>1?"▲":d<-1?"▼":"▬";
+  let cls=d>1?"up":d<-1?"down":"flat";if(invert)cls=d>1?"down":d<-1?"up":"flat";
+  return `<span class="trend ${cls}">${ar} ${Math.abs(d).toFixed(0)}% к пред. периоду</span>`;
+}
+
+// ========================= БЛОК A =========================
+function renderA(R,Rp){
+  const silShare=pct(R.silence,R.lost);
+  const lossCls=silShare>=55?"bad":silShare>=35?"warn":"ok";
+  const reactH=R.reactMed/3600,reactStr=R.reactMed<=0?"—":reactH<1?`${Math.round(R.reactMed/60)} мин`:`${reactH.toFixed(1)} ч`;
+  let v;
+  if(R.inbound===0)v="За выбранный период обращений не было.";
+  else{
+    const lead=silShare>=45?`главная утечка — <b>молчание клиентов</b>: в ${fmtN(R.silence)} случаях клиент перестал отвечать (${fmtP(silShare)} всех закрытий).`:`потери на молчании под контролем — ${fmtP(silShare)} закрытий.`;
+    const speed=(R.reactMed>0&&R.reactMed<3600)?` Скорость не виновата: первая реакция за <span class="hl">${reactStr}</span> — теряем не на входе, а в <span class="hl">дожиме замолчавших</span>, здесь и резерв роста.`:` Первая реакция в среднем за <span class="hl">${reactStr}</span> — стоит ускорить ответ.`;
+    const res=` Онлайн-продаж <span class="pos">${fmtN(R.won)}</span> (чек ≈${fmtN(AVG_CHECK)} ₸) — мало по дизайну: с февраля модель сместилась в офлайн, ${fmtN(R.offUniq)} клиентов переданы в зал = потенциал, не выручка (блок F).`;
+    v=`Из <span class="hl">${fmtN(R.inbound)}</span> обращений ${lead}${speed}${res}`;
+  }
+  return `<section><div class="sec-head"><span class="num">A</span><h2>Главное за период</h2>
+    <div class="note">Три сигнала: цвет — норма / внимание / тревога. Спарклайн — помесячный тренд.</div></div>
+    <div class="signals">
+      <div class="sig"><div class="lbl">Поток обращений</div><div class="big">${fmtN(R.inbound)}</div>
+        <div class="cap">новые ${fmtN(R.newTotal)} · повторные ${fmtN(R.retTotal)}</div>
+        <div class="spark" id="spkA1"></div>${trendChip(R.inbound,Rp&&Rp.inbound)}</div>
+      <div class="sig ${lossCls}"><div class="lbl">Потеряно на молчании</div><div class="big">${fmtN(R.silence)}</div>
+        <div class="cap">${fmtP(silShare)} всех закрытий — клиент перестал отвечать</div>
+        <div class="spark" id="spkA2"></div>${trendChip(R.silence,Rp&&Rp.silence,true)}</div>
+      <div class="sig ok"><div class="lbl">Доведено до продажи (онлайн)</div><div class="big">${fmtN(R.won)}</div>
+        <div class="cap">средний чек ≈ ${fmtN(AVG_CHECK)} ₸</div>
+        <div class="spark" id="spkA3"></div>${trendChip(R.won,Rp&&Rp.won)}
+        <div class="foot">↘ Передано в офлайн ${fmtN(R.offUniq)} — потенциал, не выручка (блок F)</div></div>
+    </div>
+    <div class="verdict"><div class="bar"></div><div class="in"><div class="ic">Вывод</div><p>${v}</p></div></div></section>
+    <div class="stitch" style="margin:8px 0"></div>`;
+}
+function spark(id,arr,color){
+  const data=arr.map(m=>m.inb!==undefined?m.val:m);
+  makeChart(id,{grid:{left:2,right:2,top:6,bottom:2},xAxis:{type:"category",show:false,data:arr.map(a=>a.label)},
+    yAxis:{type:"value",show:false},tooltip:{trigger:"axis",formatter:p=>`${p[0].axisValue}: <b>${fmtN(p[0].data)}</b>`},
+    series:[{type:"line",data:arr.map(a=>a.v),smooth:true,symbol:"none",lineStyle:{color,width:2},
+      areaStyle:{color:{type:"linear",x:0,y:0,x2:0,y2:1,colorStops:[{offset:0,color:color+"55"},{offset:1,color:color+"00"}]}},
+      markPoint:{symbol:"circle",symbolSize:6,data:[{coord:[arr.length-1,arr[arr.length-1].v]}],itemStyle:{color:"#B07D45"}}}]},44);
+}
+function paintA(){
+  spark("spkA1",MONTHLY.map(m=>({label:m.label,v:m.inb})),"#8A8275");
+  spark("spkA2",MONTHLY.map(m=>({label:m.label,v:m.silence})),"#9A3B3B");
+  spark("spkA3",MONTHLY.map(m=>({label:m.label,v:m.won})),"#2F5D54");
+}
+
+// ========================= БЛОК Обращения (детализация) =========================
+function renderDetail(R){
+  return `<section><div class="sec-head"><span class="num">·</span><h2>Обращения: новые, повторные и источники</h2>
+    <div class="note">Откуда идёт поток и какой это тип обращения. Клик по легенде — скрыть тип.</div></div>
+    <div class="card"><div class="chart" id="chDetail"></div>
+    <div class="mini-ins" id="insDetail"></div></div></section><div class="stitch" style="margin:8px 0"></div>`;
+}
+function paintDetail(R){
+  const cats=CHANNELS.map(c=>c.key);
+  const series=[
+    {name:"Новые",key:"neu",color:"#2F5D54"},
+    {name:"Вернулся с закрытых",key:"rClosed",color:"#B07D45"},
+    {name:"Вернулся с игнора",key:"rIgnore",color:"#b9842b"},
+    {name:"Вернулся с реализовано",key:"rReal",color:"#8A8275"},
+    {name:"Вернулся с оффлайна",key:"rOff",color:"#9A3B3B"}
+  ].map(s=>({name:s.name,type:"bar",stack:"x",emphasis:{focus:"series"},itemStyle:{color:s.color},
+    data:cats.map(c=>R.ch[c][s.key])}));
+  const c=makeChart("chDetail",{
+    legend:{top:0,textStyle:{fontFamily:"Inter"}},
+    grid:{left:6,right:20,top:34,bottom:6,containLabel:true},
+    tooltip:{trigger:"axis",axisPointer:{type:"shadow"},formatter:p=>{
+      let s=`<b>${p[0].axisValue}</b><br>`;let tot=0;p.forEach(x=>{if(x.data){s+=`${x.marker}${x.seriesName}: <b>${fmtN(x.data)}</b><br>`;tot+=x.data;}});return s+`<span style="color:#8A8275">всего: ${fmtN(tot)}</span>`;}},
+    xAxis:{type:"value"},yAxis:{type:"category",data:cats,axisLabel:{fontFamily:"Archivo",fontWeight:600}},
+    series},Math.max(220,cats.length*42+60));
+  // источник (поле) — текст
+  const top=[...CHANNELS].map(ch=>({k:ch.key,n:R.ch[ch.key].neu+R.ch[ch.key].rClosed+R.ch[ch.key].rReal+R.ch[ch.key].rIgnore+R.ch[ch.key].rOff})).sort((a,b)=>b.n-a.n)[0];
+  document.getElementById("insDetail").innerHTML=`Больше всего обращений даёт <span class="hl">${top.k}</span>. Новых ${fmtN(R.newTotal)}, повторных ${fmtN(R.retTotal)} (с закрытых ${fmtN(R.ret[ST.RET_CLOSED])}, с игнора ${fmtN(R.ret[ST.RET_IGNORE])}, с реализовано ${fmtN(R.ret[ST.RET_REAL])}, с оффлайна ${fmtN(R.ret.offline)}). <span class="tagn">канал = тег магазина; рекламное поле «Источник» заполнено лишь у ~31% сделок, потому не основной разрез</span>`;
+}
+
+// ========================= БЛОК B (воронка) =========================
+let bMode="real"; // real | crm
+function renderB(R){
+  return `<section><div class="sec-head"><span class="num">B</span><h2>Куда утекают клиенты</h2>
+    <div class="iseg" id="bSeg" style="margin-left:auto"><button data-b="real" class="${bMode==='real'?'on':''}">Реальные потери</button><button data-b="crm" class="${bMode==='crm'?'on':''}">Как в CRM</button></div></div>
+    <div class="card"><div class="chart" id="chFunnel"></div>
+    <div class="plate bad" id="bPlate"></div><div class="mini-ins" id="insB"></div></div></section><div class="stitch" style="margin:8px 0"></div>`;
+}
+function paintB(R){
+  const co=R.cohort;
+  const lostShown=bMode==="crm"?R.lost:(R.lost-R.robotSilence);
+  const levels=[
+    {name:"Обращения",value:co.total||R.inbound},
+    {name:"Взяли в диалог",value:co.diag},
+    {name:"Ожидание ответа",value:co.waiting},
+    {name:"Доведено до продажи",value:co.result}
+  ];
+  const c=makeChart("chFunnel",{
+    tooltip:{trigger:"item",formatter:p=>{const base=levels[0].value||1;return `<b>${p.name}</b><br>${fmtN(p.value)} (${fmtP(pct(p.value,base))} от входа)`;}},
+    series:[{type:"funnel",sort:"none",funnelAlign:"left",left:"2%",right:"22%",top:10,bottom:10,minSize:"14%",gap:3,
+      label:{position:"right",fontFamily:"Archivo",fontWeight:600,formatter:p=>`${p.name}  ${fmtN(p.value)} · ${fmtP(pct(p.value,levels[0].value||1))}`},
+      labelLine:{length:10},itemStyle:{borderWidth:0},
+      color:["#2F5D54","#3a7164","#5b8f80","#86a99d"],
+      data:levels.map(l=>({name:l.name,value:l.value}))}]},300);
+  // главный обрыв
+  const drop1=co.diag-co.waiting, drop2=co.waiting-co.result;
+  const biggest=drop2>=drop1?{name:"Ожидание → закрытие",v:drop2}:{name:"Диалог → бросили",v:drop1};
+  document.getElementById("bPlate").innerHTML=`<b style="color:var(--wine)">Главный обрыв:</b> ${biggest.name} — теряем ${fmtN(biggest.v)} сделок. Закрыто за период ${fmtN(lostShown)}${bMode==="real"?` <span class="tagn">без робот-автоигнора (${fmtN(R.robotSilence)})</span>`:` <span class="tagn">включая автоигнор</span>`}.`;
+  const silShare=pct(R.silence,R.lost);
+  document.getElementById("insB").innerHTML=`Из <span class="hl">${fmtN(co.total)}</span> новых заявок до этапа «Ожидание ответа» дошли ${fmtN(co.waiting)}, а до результата — лишь ${fmtN(co.result)}. Крупнейшая утечка — <b>молчание</b> (${fmtP(silShare)} закрытий): клиент перестаёт отвечать. Скорость ответа не виновата — деньги теряются в недожиме.`;
+}
+
+// ========================= БЛОК C (качество) =========================
+function renderC(R){
+  const liveShare=pct(R.live,R.newTotal),noiseShare=pct(R.noise,R.newTotal);
+  const honest=pct(R.won,R.live),raw=pct(R.won,R.inbound);
+  return `<section><div class="sec-head"><span class="num">C</span><h2>Качество потока</h2>
+    <div class="note">Сколько в потоке живых лидов, а сколько шума. По новым заявкам.</div></div>
+    <div class="kpi3">
+      <div class="sig ok"><div class="lbl">Живые лиды</div><div class="big">${fmtN(R.live)}</div><div class="cap">${fmtP(liveShare)} новых заявок</div></div>
+      <div class="sig warn"><div class="lbl">Шум</div><div class="big">${fmtN(R.noise)}</div><div class="cap">${fmtP(noiseShare)}: эмодзи/нецелевой/тест</div></div>
+      <div class="sig"><div class="lbl">Честная конверсия</div><div class="big">${fmtP(honest)}</div><div class="cap">вместо сырой ${fmtP(raw)} (по живым)</div></div>
+    </div>
+    <div class="card"><div class="chart" id="chQual"></div><div class="mini-ins" id="insC"></div></div></section><div class="stitch" style="margin:8px 0"></div>`;
+}
+function paintC(R){
+  const rows=CHANNELS.map(c=>{const o=R.ch[c.key];const noise=o.noiseEmoji+o.noiseNon+o.noiseTest;
+    return{key:c.key,live:o.neu-noise,emoji:o.noiseEmoji,non:o.noiseNon,test:o.noiseTest,total:o.neu,
+      noiseShare:o.neu>0?(noise/o.neu):0};}).sort((a,b)=>a.noiseShare-b.noiseShare);
+  const cats=rows.map(r=>r.key);
+  const mk=(name,key,color,extra)=>({name,type:"bar",stack:"q",emphasis:{focus:"series"},itemStyle:Object.assign({color},extra||{}),data:rows.map(r=>r[key])});
+  makeChart("chQual",{
+    legend:{top:0},grid:{left:6,right:30,top:34,bottom:6,containLabel:true},
+    tooltip:{trigger:"axis",axisPointer:{type:"shadow"},formatter:p=>{const r=rows.find(x=>x.key===p[0].axisValue);
+      let s=`<b>${p[0].axisValue}</b> · всего ${fmtN(r.total)}<br>`;p.forEach(x=>{s+=`${x.marker}${x.seriesName}: <b>${fmtN(x.data)}</b><br>`;});
+      return s+`<span style="color:#8A8275">шум: ${fmtP(r.noiseShare*100)}</span>`;}},
+    xAxis:{type:"value"},yAxis:{type:"category",data:cats,axisLabel:{fontFamily:"Archivo",fontWeight:600}},
+    series:[mk("Живые","live","#2F5D54"),mk("Эмодзи-реакция","emoji","#b9842b"),mk("Нецелевой","non","#B07D45"),
+      mk("Тест","test","#8A8275",{decal:{symbol:"line",dashArrayX:[1,0],dashArrayY:[2,5],rotation:Math.PI/4}})]},Math.max(220,cats.length*42+60));
+  const dirty=[...rows].sort((a,b)=>b.noiseShare-a.noiseShare)[0],clean=rows[0];
+  document.getElementById("insC").innerHTML=`Из <span class="hl">${fmtN(R.newTotal)}</span> новых обращений ${fmtN(R.noise)} (${fmtP(pct(R.noise,R.newTotal))}) — шум. Живых остаётся ${fmtN(R.live)}, честная конверсия по ним <b class="pos" style="color:var(--pine)">${fmtP(pct(R.won,R.live))}</b> вместо заниженной ${fmtP(pct(R.won,R.inbound))}. Грязнее всех <b>${dirty.key}</b> (${fmtP(dirty.noiseShare*100)} мусора), чище — ${clean.key} (${fmtP(clean.noiseShare*100)}).`;
+}
+
+// ========================= БЛОК D (что чинить) =========================
+let dChance=0.15;
+function renderD(R){
+  return `<section><div class="sec-head"><span class="num">D</span><h2>Что чинить</h2>
+    <div class="note">Причины потерь, ранжированные по потенциалу возврата денег.</div></div>
+    <div class="card">
+      <div class="slider" style="margin-bottom:10px">Шанс реактивации молчунов:
+        <input type="range" id="dRange" min="5" max="40" value="${Math.round(dChance*100)}" step="5">
+        <b id="dRangeV" style="font-family:Archivo">${Math.round(dChance*100)}%</b>
+        <span class="tagn">оценка возврата = кол-во × шанс × ≈${fmtN(AVG_CHECK)} ₸</span></div>
+      <div class="chart" id="chFix"></div><div class="mini-ins" id="insD"></div></div></section><div class="stitch" style="margin:8px 0"></div>`;
+}
+function paintD(R){
+  const rows=CLOSE_CFG.map(cfg=>{const n=R.closeBy[cfg.r]||0;const ch=cfg.r===SILENCE?dChance:cfg.chance;
+    return{r:cfg.r,n,bucket:cfg.bucket,type:cfg.type,color:cfg.color,rec:cfg.rec,chance:ch,potential:n*ch*AVG_CHECK};})
+    .filter(x=>x.n>0).sort((a,b)=>b.potential-a.potential);
+  const cats=rows.map(r=>r.r);
+  makeChart("chFix",{
+    grid:{left:6,right:90,top:10,bottom:6,containLabel:true},
+    tooltip:{trigger:"item",formatter:p=>{const r=rows[p.dataIndex];
+      return `<b>${r.r}</b> · ${r.bucket}<br>${fmtN(r.n)} закрытий · шанс ${fmtP(r.chance*100)}<br>оценка возврата: <b>${fmtMlnK(r.potential)}</b><br><span style="color:#8A8275;max-width:240px;display:inline-block;white-space:normal">${r.rec}</span>`;}},
+    xAxis:{type:"value",axisLabel:{formatter:v=>v>=1e6?(v/1e6).toFixed(1)+"М":v/1000+"к"}},
+    yAxis:{type:"category",data:cats,inverse:true,axisLabel:{fontFamily:"Archivo",fontWeight:600}},
+    series:[{type:"bar",data:rows.map(r=>({value:Math.round(r.potential),itemStyle:{color:r.color,decal:r.r===SILENCE?{symbol:"line",dashArrayX:[1,0],dashArrayY:[2,4],rotation:Math.PI/4,color:"rgba(255,255,255,.25)"}:null}})),
+      barWidth:"58%",label:{show:true,position:"right",fontFamily:"Archivo",fontWeight:700,formatter:p=>fmtMlnK(p.value)+" · "+fmtN(rows[p.dataIndex].n)+"шт"}}]},Math.max(220,cats.length*40+40));
+  const top=rows[0];
+  document.getElementById("insD").innerHTML=top?`Главная управляемая утечка — <b>${top.r.toLowerCase()}</b>: ${fmtN(top.n)} закрытий (${fmtP(pct(top.n,R.lost))} потерь), проблема «${top.type}». Действие: ${top.rec} При возврате ${fmtP(top.chance*100)} это ~${fmtN(top.n*top.chance)} сделок и <b class="pos" style="color:var(--pine)">≈${fmtMlnK(top.potential)}</b> потенциала.${top.r===SILENCE?' <span class="tagn">часть всплеска молчания с марта — внедрение автоигнора, но база для дожима реальна</span>':''}`:"Нет закрытий за период.";
+}
+
+// ========================= БЛОК E (динамика) =========================
+function renderE(R){
+  return `<section><div class="sec-head"><span class="num">E</span><h2>Динамика по месяцам</h2>
+    <div class="note">Вся история. Клик по легенде — добавить/убрать линию. Серая зона — артефакт автоигнора.</div></div>
+    <div class="card"><div class="chart" id="chDyn"></div><div class="mini-ins" id="insE"></div></div></section><div class="stitch" style="margin:8px 0"></div>`;
+}
+function paintE(){
+  const M=MONTHLY,cats=M.map(m=>m.label);
+  const marchIdx=M.findIndex(m=>m.k>="2026-03");
+  const febIdx=M.findIndex(m=>m.k==="2026-02");
+  const line=(name,key,color,width,area)=>({name,type:"line",data:M.map(m=>m[key]),smooth:true,
+    symbol:"circle",symbolSize:6,lineStyle:{color,width:width||2.5},itemStyle:{color},
+    areaStyle:area?{color:{type:"linear",x:0,y:0,x2:0,y2:1,colorStops:[{offset:0,color:color+"33"},{offset:1,color:color+"00"}]}}:null});
+  const sLost=line("Потери (закрытия)","lost","#9A3B3B");
+  if(marchIdx>=0)sLost.markArea={silent:true,itemStyle:{color:"rgba(138,130,117,.12)"},
+    data:[[{xAxis:cats[marchIdx],label:{show:true,formatter:"⚙ автоигнор",color:"#8A8275",fontSize:10,position:"insideTop"}},{xAxis:cats[cats.length-1]}]]};
+  const sWon=line("Онлайн-продажи","won","#23201C",1.6);
+  if(febIdx>=0)sWon.markLine={silent:true,symbol:"none",lineStyle:{color:"#8A8275",type:"dashed"},
+    data:[{xAxis:cats[febIdx],label:{formatter:"февр.: офлайн-модель",fontSize:10,color:"#8A8275"}}]};
+  makeChart("chDyn",{
+    legend:{top:0,selected:{"Новые заявки":true,"Потери (закрытия)":false,"Потенциал в офлайн":false,"Онлайн-продажи":false}},
+    grid:{left:6,right:18,top:36,bottom:6,containLabel:true},
+    tooltip:{trigger:"axis",axisPointer:{type:"line",lineStyle:{color:"#B07D45"}},formatter:p=>{
+      const m=MONTHLY[p[0].dataIndex];let s=`<b>${p[0].axisValue}</b>${m.partial?' <span style="color:#9A3B3B">(неполный)</span>':''}<br>`;
+      p.forEach(x=>{s+=`${x.marker}${x.seriesName}: <b>${fmtN(x.data)}</b><br>`;});return s;}},
+    xAxis:{type:"category",data:cats,axisLabel:{fontFamily:"Archivo",fontSize:11}},
+    yAxis:{type:"value"},
+    series:[line("Новые заявки","neu","#B07D45",2.5,true),sLost,line("Потенциал в офлайн","off","#2F5D54"),sWon]},320);
+  // вывод: последний полный месяц
+  const full=MONTHLY.filter(m=>!m.partial);const last=full[full.length-1],prev=full[full.length-2];
+  let t="Недостаточно полных месяцев для тренда.";
+  if(last&&prev){const d=pct(last.neu-prev.neu,prev.neu);
+    t=`Поток заявок ${d>=0?'<b class="pos" style="color:var(--pine)">растёт</b>':'<b>падает</b>'}: в ${last.label} — ${fmtN(last.neu)} новых против ${fmtN(prev.neu)} в ${prev.label} (${d>=0?'+':''}${d.toFixed(0)}%). Всплеск закрытий с марта — включённый автоигнор, не реальные потери; падение онлайн-продаж с февраля — переход на офлайн-модель, не спрос.`;}
+  document.getElementById("insE").innerHTML=t;
+}
+
+// ========================= БЛОК F (потенциал офлайн) =========================
+let fMult=1;
+function renderF(R){
+  return `<section><div class="sec-head"><span class="num">F</span><h2>Потенциальная продажа в офлайн-магазине</h2>
+    <div class="iseg" id="fSeg" style="margin-left:auto"><button data-f="1" class="${fMult===1?'on':''}">×${fmtN(AVG_CHECK)}₸</button><button data-f="0.5" class="${fMult===0.5?'on':''}">консерв. ×0,5</button></div></div>
+    <div class="kpi3">
+      <div class="sig"><div class="lbl">Передано в офлайн</div><div class="big" style="color:var(--camel-d)">${fmtN(R.offUniq)}</div><div class="cap">горячих клиентов — потенциал, не выручка</div></div>
+      <div class="sig"><div class="lbl">Оценка потенциала</div><div class="big" style="color:var(--mut)">≈${fmtMlnK(R.offUniq*AVG_CHECK*fMult)}</div><div class="cap">оценка по среднему чеку, не факт</div></div>
+      <div class="sig ok"><div class="lbl">Онлайн-продажи (CRM)</div><div class="big">${fmtN(R.won)}</div><div class="cap">для сравнения — видимая выручка</div></div>
+    </div>
+    <div class="card"><div class="chart" id="chOff"></div><div class="mini-ins" id="insF"></div></div></section>`;
+}
+function paintF(R){
+  const M=MONTHLY,cats=M.map(m=>m.label);
+  const febIdx=M.findIndex(m=>m.k==="2026-02");
+  const bar={name:"Передано в офлайн",type:"bar",data:M.map(m=>m.off),itemStyle:{color:"#B07D45"},barWidth:"50%"};
+  const ln={name:"Онлайн-продажи",type:"line",data:M.map(m=>m.won),smooth:true,symbol:"circle",symbolSize:6,lineStyle:{color:"#2F5D54",width:2.2},itemStyle:{color:"#2F5D54"}};
+  if(febIdx>=0)ln.markLine={silent:true,symbol:"none",lineStyle:{color:"#8A8275",type:"dashed"},data:[{xAxis:cats[febIdx],label:{formatter:"смена модели",fontSize:10,color:"#8A8275"}}]};
+  makeChart("chOff",{
+    legend:{top:0},grid:{left:6,right:18,top:36,bottom:6,containLabel:true},
+    tooltip:{trigger:"axis",axisPointer:{type:"cross"},formatter:p=>{const m=MONTHLY[p[0].dataIndex];
+      let s=`<b>${p[0].axisValue}</b>${m.partial?' (неполный)':''}<br>`;p.forEach(x=>{s+=`${x.marker}${x.seriesName}: <b>${fmtN(x.data)}</b><br>`;});
+      return s+`<span style="color:#8A8275">потенциал ≈${fmtMlnK(m.off*AVG_CHECK*fMult)}</span>`;}},
+    xAxis:{type:"category",data:cats,axisLabel:{fontFamily:"Archivo",fontSize:11}},yAxis:{type:"value"},
+    series:[bar,ln]},300);
+  const ratio=R.won>0?(R.offUniq/R.won).toFixed(1).replace(".",","):"—";
+  document.getElementById("insF").innerHTML=`За период в офлайн передано <span class="hl">${fmtN(R.offUniq)}</span> горячих клиентов — это ${ratio}× к онлайн-продажам (${fmtN(R.won)}). По среднему чеку потенциал <b style="color:var(--camel-d)">≈${fmtMlnK(R.offUniq*AVG_CHECK*fMult)}</b>, не виден в CRM-выручке: модель сместилась в офлайн с февраля. <b>Что делать:</b> завести обратную связь из магазина — сколько переданных реально купили, иначе это слепая зона. <span class="tagn">≈ оценка, не выручка</span>`;
+}
+
+// ========================= СБОРКА =========================
+function paintAll(R){
+  paintA(R);paintDetail(R);paintB(R);paintC(R);paintD(R);paintE(R);paintF(R);
+  // обработчики
+  document.getElementById("bSeg").addEventListener("click",e=>{const b=e.target.dataset.b;if(!b)return;bMode=b;
+    document.querySelectorAll("#bSeg button").forEach(x=>x.classList.toggle("on",x.dataset.b===b));
+    disposeChart("chFunnel");paintB(curR);});
+  const dr=document.getElementById("dRange");dr.addEventListener("input",e=>{dChance=+e.target.value/100;
+    document.getElementById("dRangeV").textContent=Math.round(dChance*100)+"%";disposeChart("chFix");paintD(curR);});
+  document.getElementById("fSeg").addEventListener("click",e=>{const f=e.target.dataset.f;if(!f)return;fMult=+f;
+    document.querySelectorAll("#fSeg button").forEach(x=>x.classList.toggle("on",x.dataset.f===f));
+    run();}); // F multiplier влияет на KPI-числа → перерисуем секцию
+}
+function disposeChart(id){const i=CHARTS.findIndex(c=>c.getDom().id===id);if(i>=0){try{CHARTS[i].dispose();}catch(e){}CHARTS.splice(i,1);}}
+
+// ========================= ПЕРИОДЫ =========================
+let MODE="month",PERIOD_LIST=[],curIdx=0;
+function buildPeriods(mode){
+  const all=LEADS.map(l=>l.created).concat(DATA.events.map(e=>e.at));
+  const minT=Math.min(...all),maxT=Math.max(...all);const list=[];const mk=(a,b,label)=>list.push({a,b,label});
+  if(mode==="all")mk(minT,maxT,"Весь период");
+  else if(mode==="month"){let d=new Date(minT*1000);d=new Date(d.getFullYear(),d.getMonth(),1);const end=new Date(maxT*1000);
+    while(d<=end){const a=Math.floor(d/1000);const nx=new Date(d.getFullYear(),d.getMonth()+1,1);
+      mk(a,Math.floor(nx/1000)-1,d.toLocaleDateString("ru-RU",{month:"long",year:"numeric"}));d=nx;}}
+  else if(mode==="week"){let d=new Date(minT*1000);const dw=(d.getDay()+6)%7;d=new Date(d.getFullYear(),d.getMonth(),d.getDate()-dw);const end=new Date(maxT*1000);
+    while(d<=end){const a=Math.floor(d/1000);const nx=new Date(d.getFullYear(),d.getMonth(),d.getDate()+7);
+      mk(a,Math.floor(nx/1000)-1,"Неделя с "+d.toLocaleDateString("ru-RU",{day:"2-digit",month:"2-digit"}));d=nx;}}
+  else{let d=new Date(maxT*1000);d=new Date(d.getFullYear(),d.getMonth(),d.getDate());const start=new Date(minT*1000);
+    for(let i=0;i<120&&d>=start;i++){const a=Math.floor(d/1000);mk(a,a+86399,d.toLocaleDateString("ru-RU",{day:"2-digit",month:"long"}));d=new Date(d.getFullYear(),d.getMonth(),d.getDate()-1);}}
+  return list;
+}
+function run(){
+  disposeCharts();
+  const p=PERIOD_LIST[curIdx],L=p.b-p.a;
+  let Rp=null;if(MODE!=="all")Rp=compute(p.a-(L+1),p.a-1);
+  const R=compute(p.a,p.b);curR=R;
+  const footer=`<footer><b>Методика.</b> Источник — события AmoCRM (не ручной отчёт). Новые заявки и возвраты «с закрытых/реализовано» — по дате создания + тегам (WhatsApp/WZ создаётся сразу в «Новой заявке»); возвраты «с игнора/оффлайна» — по событию перехода. «Передали в офлайн» — НЕ продажа, а переданный потенциал (блок F), считается по уникальным сделкам. «Тест» исключён. Артефакты: автоигнор массово включён в марте (всплеск закрытий технический); онлайн-продажи упали с февраля из-за перехода на офлайн-модель. Блоки E/F показывают всю историю помесячно; остальные — выбранный период. Данные на ${new Date(DATA.generated*1000).toLocaleString("ru-RU")}.</footer>`;
+  document.getElementById("app").innerHTML=renderA(R,Rp)+renderDetail(R)+renderB(R)+renderC(R)+renderD(R)+renderE(R)+renderF(R)+footer;
+  paintAll(R);
+}
+function refreshSel(){const s=document.getElementById("periodSel");s.innerHTML=PERIOD_LIST.map((p,i)=>`<option value="${i}">${p.label}</option>`).join("");s.value=curIdx;}
+function setMode(m){MODE=m;PERIOD_LIST=buildPeriods(m);curIdx=(m==="day"||m==="week")?0:PERIOD_LIST.length-1;refreshSel();run();}
+
+// ========================= ЗАГРУЗКА =========================
+fetch("data.json").then(r=>{if(!r.ok)throw new Error(r.status);return r.json();}).then(d=>{
+  DATA=d;LEADS=d.leads;EV={};d.events.forEach(e=>{(EV[e.lead]=EV[e.lead]||[]).push(e);});
+  Object.values(EV).forEach(a=>a.sort((x,y)=>x.at-y.at));
+  MONTHLY=buildMonthly();
+  document.getElementById("meta").textContent=`${fmtN(LEADS.length)} сделок · ${fmtN(d.events.length)} событий · данные на ${new Date(d.generated*1000).toLocaleDateString("ru-RU")}`;
+  document.getElementById("periodSel").addEventListener("change",e=>{curIdx=+e.target.value;run();});
+  document.querySelectorAll("#modeSeg button").forEach(b=>b.addEventListener("click",()=>{
+    document.querySelectorAll("#modeSeg button").forEach(x=>x.classList.remove("on"));b.classList.add("on");setMode(b.dataset.mode);}));
+  setMode("month");
+  window.addEventListener("resize",()=>{clearTimeout(window._rz);window._rz=setTimeout(()=>CHARTS.forEach(c=>c.resize()),150);});
+  window.addEventListener("beforeprint",()=>CHARTS.forEach(c=>c.resize()));
+}).catch(e=>{document.getElementById("app").innerHTML=`<div class="err">Не удалось загрузить data.json (${e.message}). Запусти <code>node scripts/static-server.cjs</code> из корня репозитория и открой через http://localhost.</div>`;});
+</script>
+</body>
+</html>

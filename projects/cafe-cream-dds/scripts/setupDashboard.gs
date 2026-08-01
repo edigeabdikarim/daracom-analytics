@@ -104,6 +104,9 @@ function applyTotalsStyles_(sh) {
   // Итого В → / Итого ИЗ строки матрицы — серая
   sh.getRange('A89:H89').setBackground('#e8e8e8').setFontWeight('bold');
   sh.getRange('H82:H88').setBackground('#e8e8e8').setFontWeight('bold');
+  // Контрольная строка «Без статьи»: серый текст по умолчанию (cond.format добавляет красный если ≠ 0)
+  sh.getRange('A80:E80').setFontColor('#777777').setFontStyle('italic');
+  sh.getRange('D80').setNumberFormat('#,##0;[RED]-#,##0;-');
 }
 
 /* ───────────────────────── 7. Числовые форматы ───────────────────────── */
@@ -139,6 +142,13 @@ function applyConditionalFormats_(sh) {
     .whenNumberNotEqualTo(0)
     .setFontColor('#cc0000').setBold(true).setBackground('#fff0f0')
     .setRanges([sh.getRange('B90')])
+    .build());
+
+  // 8.3: Контроль «Без статьи» (D80) — красный bold + светло-розовый фон если ≠ 0
+  rules.push(SpreadsheetApp.newConditionalFormatRule()
+    .whenNumberNotEqualTo(0)
+    .setFontColor('#cc0000').setBold(true).setBackground('#fff0f0')
+    .setRanges([sh.getRange('D80')])
     .build());
 
   sh.setConditionalFormatRules(rules);

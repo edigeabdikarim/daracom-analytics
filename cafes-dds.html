@@ -46,6 +46,8 @@
   .sprint-tbl td:first-child { text-align: left; }
   .grp-income td { background: #ECFDF5; font-weight: 700; }
   .grp-expense td { background: #FEF2F2; font-weight: 700; }
+  /* Толстая линия — отбивка подытоговых блоков разделов */
+  .grp-sec td { border-top: 3px solid #111; }
   .art td:first-child { padding-left: 22px; color: #374151; }
   .col-total { background: #ECFDF5 !important; font-weight: 700; width: 84px; }
   .sm-income { color: #059669; }
@@ -61,6 +63,7 @@
   .total-label { font-size: 10px; color: #555; font-weight: 600; text-transform: uppercase;
                  letter-spacing: .04em; margin-bottom: 3px; }
   .total-value { font-size: 15px; font-weight: 700; }
+  .total-sub { font-size: 10px; color: #6B7280; font-weight: 600; margin-top: 3px; }
 
   /* Таблица некачественных записей */
   .bad-wrap { margin-top: 24px; }
@@ -149,21 +152,6 @@ async function loadData(cafe, month, force) {
   return j.data;
 }
 
-// ── Итоги CF (как calcKPI в Daracom) ──
-// Поступления = Σ(type==='Поступление'), Расходы = Σ|type==='Выбытие'|,
-// Чистый CF = Поступления − Расходы. Исключаем те же строки, что и матрица:
-// технические операции и переводы между счетами (section==='Операция').
-function calcKPI(rows) {
-  let incoming = 0, outgoing = 0;
-  rows.forEach(r => {
-    if (r.activity === 'Техническая операция') return;
-    if (r.section === 'Операция') return;
-    if (r.type === 'Поступление') incoming += r.amount;
-    else if (r.type === 'Выбытие') outgoing += Math.abs(r.amount);
-  });
-  return { incoming, outgoing, netCF: incoming - outgoing };
-}
-
 // ── Расчёт матрицы (вся математика здесь) ──
 function buildMatrix(data) {
   // Кошельки: безнал сверху, нал ниже; внутри — порядок из настроек.
@@ -211,9 +199,26 @@ function buildMatrix(data) {
     sectionMap[m.section].articles.push({ name, byWallet, total });
   });
 
-  // Доходные разделы — сверху, расходные — ниже.
-  const groups = sectionsOrder.map(s => sectionMap[s]);
-  groups.sort((a, b) => (a.isIncome === b.isIncome) ? 0 : (a.isIncome ? -1 : 1));
+  // Классификация разделов по корзинам — по ИМЕНИ раздела (надёжнее isIncome
+  // первой статьи: разделы «Финансирование»/«ОС» начинаются с приходной статьи
+  // и ошибочно метились бы как доход).
+  //   revenue — Итоговая выручка и база для %: Продажи + Поступления (вклады).
+  //   payout  — «Выдано владельцам»: раздел Платежи (Дивиденды + Выдано…).
+  //   expense — всё остальное (Прямые/Адм./Зарплаты/Налоги/ОС/Финансирование/
+  //             Вклады=выдача займов/Прочее и любой новый раздел по умолчанию).
+  const REVENUE_SECTIONS = ['Продажи', 'Поступления'];
+  const PAYOUT_SECTIONS = ['Платежи'];
+  const bucketOf = name =>
+    REVENUE_SECTIONS.includes(name) ? 'revenue' :
+    PAYOUT_SECTIONS.includes(name) ? 'payout' : 'expense';
+  const BUCKET_ORDER = { revenue: 0, expense: 1, payout: 2 };
+
+  // Технический раздел «Операция» (переводы между счетами) исключаем целиком —
+  // его строки уже отфильтрованы, но статьи из справочника создают пустую группу.
+  const groups = sectionsOrder.map(s => sectionMap[s]).filter(g => g.name !== 'Операция');
+  groups.forEach(g => { g.bucket = bucketOf(g.name); });
+  // Порядок блоков: Выручка → Расходы → Выдано владельцам (стабильно внутри корзины).
+  groups.sort((a, b) => BUCKET_ORDER[a.bucket] - BUCKET_ORDER[b.bucket]);
 
   // Подытоги.
   groups.forEach(g => {
@@ -224,10 +229,22 @@ function buildMatrix(data) {
     g.subtotalTotal = g.articles.reduce((s, a) => s + a.total, 0);
   });
 
-  const totalIncome = groups.filter(g => g.isIncome)
+  const sumBucket = b => groups.filter(g => g.bucket === b)
     .reduce((s, g) => s + g.subtotalTotal, 0);
+  const sectionTotal = name => {
+    const g = groups.find(gr => gr.name === name);
+    return g ? g.subtotalTotal : 0;
+  };
 
-  return { wallets, groups, totalIncome };
+  const salesTotal = sectionTotal('Продажи');       // Выручка − Возвраты
+  const depositsTotal = sectionTotal('Поступления'); // вклады + прочие фин.
+  const revenueTotal = sumBucket('revenue');         // Итоговая выручка = база %
+  const expensesTotal = sumBucket('expense');        // отрицательное
+  const payoutTotal = sumBucket('payout');           // отрицательное
+  const netCF = revenueTotal + expensesTotal + payoutTotal;
+
+  return { wallets, groups, salesTotal, depositsTotal,
+           revenueTotal, expensesTotal, payoutTotal, netCF };
 }
 
 // ── Рендер ──
@@ -235,22 +252,25 @@ function cellHtml(v) {
   if (Math.abs(v) < 0.01) return '<span class="sm-zero">—</span>';
   return '<span class="' + (v > 0 ? 'sm-income' : 'sm-expense') + '">' + fmt(v) + '</span>';
 }
-function pctHtml(v, totalIncome) {
-  if (!totalIncome || Math.abs(v) < 0.01) return '<span class="sm-zero">—</span>';
-  return '<span class="pct">' + (Math.abs(v) / totalIncome * 100).toFixed(1) + '%</span>';
+function pctHtml(v, base) {
+  if (!base || Math.abs(v) < 0.01) return '<span class="sm-zero">—</span>';
+  return '<span class="pct">' + (Math.abs(v) / base * 100).toFixed(1) + '%</span>';
 }
-function totalsBarHtml(rows) {
-  const k = calcKPI(rows);
+function totalsBarHtml(m) {
   const f = n => fmt(Math.abs(n)) + ' ₸';
-  const netCls = k.netCF >= 0 ? 'sm-income' : 'sm-expense';
+  const netCls = m.netCF >= 0 ? 'sm-income' : 'sm-expense';
   return '<div class="totals-bar">' +
-    '<div class="total-cell"><div class="total-label">Итого поступлений</div>' +
-      '<div class="total-value sm-income">+' + f(k.incoming) + '</div></div>' +
+    '<div class="total-cell"><div class="total-label">Итоговая выручка</div>' +
+      '<div class="total-value sm-income">+' + f(m.revenueTotal) + '</div>' +
+      '<div class="total-sub">Продажи ' + f(m.salesTotal) +
+        ' · Вклады ' + f(m.depositsTotal) + '</div></div>' +
     '<div class="total-cell"><div class="total-label">Итого расходов</div>' +
-      '<div class="total-value sm-expense">−' + f(k.outgoing) + '</div></div>' +
-    '<div class="total-cell"><div class="total-label">Чистый CF (опер.)</div>' +
+      '<div class="total-value sm-expense">−' + f(m.expensesTotal) + '</div></div>' +
+    '<div class="total-cell"><div class="total-label">Выдано владельцам</div>' +
+      '<div class="total-value sm-expense">−' + f(m.payoutTotal) + '</div></div>' +
+    '<div class="total-cell"><div class="total-label">Чистый CF</div>' +
       '<div class="total-value ' + netCls + '">' +
-        (k.netCF >= 0 ? '+' : '−') + f(k.netCF) + '</div></div>' +
+        (m.netCF >= 0 ? '+' : '−') + f(m.netCF) + '</div></div>' +
   '</div>';
 }
 
@@ -303,7 +323,8 @@ function badRowsHtml(rows) {
 
 function renderMatrix(data) {
   lastData = data;
-  const { wallets, groups, totalIncome } = buildMatrix(data);
+  const m = buildMatrix(data);
+  const { wallets, groups, revenueTotal } = m;
   const box = document.getElementById('matrix');
 
   if (!data.rows.length) {
@@ -315,11 +336,11 @@ function renderMatrix(data) {
   const nb = wallets.filter(w => w.type === 'безнал').length;
   const nc = wallets.length - nb;
 
-  let h = totalsBarHtml(data.rows);
+  let h = totalsBarHtml(m);
   h += '<table class="sprint-tbl"><thead><tr>';
   h += '<th rowspan="2">Статья</th>';
   h += '<th rowspan="2" class="col-total">Итого</th>';
-  h += '<th rowspan="2" class="col-pct">%</th>';
+  h += '<th rowspan="2" class="col-pct" title="Доля от итоговой выручки (Выручка − Возвраты). Только для расходов.">% выр.</th>';
   if (nb) h += '<th colspan="' + nb + '">Безналичные</th>';
   if (nc) h += '<th colspan="' + nc + '">Наличные</th>';
   h += '</tr><tr>';
@@ -330,10 +351,13 @@ function renderMatrix(data) {
     const nz = g.articles.filter(a => Math.abs(a.total) >= 0.01);
     if (state.hideZeros && nz.length === 0 && Math.abs(g.subtotalTotal) < 0.01) return;
 
-    h += '<tr class="' + (g.isIncome ? 'grp-income' : 'grp-expense') + '">';
-    h += '<td>' + escHtml(g.name) + '</td>';
+    const isExp = g.bucket === 'expense';
+    h += '<tr class="grp-sec ' + (g.bucket === 'revenue' ? 'grp-income' : 'grp-expense') + '">';
+    h += '<td>' + escHtml(g.bucket === 'payout' ? 'Выдано владельцам (' + g.name + ')' : g.name) + '</td>';
     h += '<td class="col-total">' + cellHtml(g.subtotalTotal) + '</td>';
-    h += '<td class="col-pct">' + pctHtml(g.subtotalTotal, totalIncome) + '</td>';
+    h += '<td class="col-pct">' +
+      (isExp ? pctHtml(g.subtotalTotal, revenueTotal) : '<span class="sm-zero">—</span>') +
+      '</td>';
     wallets.forEach(w => { h += '<td>' + cellHtml(g.subtotals[w.name]) + '</td>'; });
     h += '</tr>';
 
@@ -341,7 +365,9 @@ function renderMatrix(data) {
     arts.forEach(a => {
       h += '<tr class="art"><td>' + escHtml(a.name) + '</td>';
       h += '<td class="col-total">' + cellHtml(a.total) + '</td>';
-      h += '<td class="col-pct">' + pctHtml(a.total, totalIncome) + '</td>';
+      h += '<td class="col-pct">' +
+        (isExp ? pctHtml(a.total, revenueTotal) : '<span class="sm-zero">—</span>') +
+        '</td>';
       wallets.forEach(w => { h += '<td>' + cellHtml(a.byWallet[w.name]) + '</td>'; });
       h += '</tr>';
     });

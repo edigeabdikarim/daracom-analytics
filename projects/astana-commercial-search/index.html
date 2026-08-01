@@ -221,32 +221,39 @@ th{font-family:var(--ff-mono); font-size:11px; letter-spacing:.06em; text-transf
   .topbar,.nav-arrow,.dots{display:none!important}
   .deck{position:static; width:auto; height:auto; overflow:visible; background:transparent}
   .track{display:block; width:auto; transform:none!important}
-  /* каждый слайд начинается с новой страницы; высокий слайд свободно перетекает,
-     но внутренние блоки целые (см. break-inside:avoid ниже) */
-  .slide{width:auto; min-height:0; height:auto; overflow:visible; padding:12mm 12mm;
-    page-break-before:always; break-before:page; page-break-after:auto;}
-  .slide:first-child{page-break-before:avoid; break-before:auto}
+  /* НЕ форсим лист на каждый слайд: высокие экранные слайды в низкий альбомный лист
+     не влезают, и их рвало с пустотами + отрывало заголовок от контента. Пусть контент
+     течёт плотно (блоки целые — break-inside:avoid; заголовок держится с блоком —
+     break-after:avoid). Лист начинают только крупные разделы — районы и цена. */
+  .slide{width:auto; min-height:0; height:auto; overflow:visible; padding:6mm 12mm;
+    page-break-before:auto; break-before:auto; page-break-after:auto;}
+  #s4,#s5,#s6,#s7,#s9{page-break-before:always; break-before:page}
   .slide--hero{padding:0}
   .hero{height:auto; min-height:172mm; display:flex; align-items:center; page-break-inside:avoid; break-inside:avoid}
   .skyline{opacity:.4}
   .reveal{opacity:1!important; transform:none!important}
-  /* высокие 2-колоночные раскладки складываем в 1 колонку — блоки текут линейно и режутся только между блоками */
-  .d-grid{grid-template-columns:1fr; gap:14px}
-  .two-col{grid-template-columns:1fr; gap:18px}
+  /* 2-колоночные раскладки СОХРАНЯЕМ (как на экране). Иначе контент вытягивался
+     вдвое по высоте — и парный блок (график рядом с текстом) отрывался от своего
+     слайда на отдельный полупустой лист. */
+  .two-col{grid-template-columns:1.1fr .9fr; gap:18px}
+  .d-grid{grid-template-columns:1fr 1fr; gap:14px}
   .bv-grid{grid-template-columns:1fr 1fr}
-  .chart{height:280px}
+  .chart{height:230px}
   .tbl-wrap{overflow:visible; border:1px solid var(--line)}
   table{font-size:10.5px} th,td{padding:5px 7px} th{position:static}
   thead{display:table-header-group}
   a[href]{text-decoration:none}
-  /* НИКОГДА не разрывать блок поперёк страницы */
-  .kpi,.card,.bv,.d-block,.panel,.dir,.thesis,.d-stats,.dhead,.lead,
-  .conf-legend .cl,.checklist,.roster,.bv-wrap>.bv-head,.src-list .s,
-  .two-col>div,.cmp tr,tbody tr,img,.chart{
+  /* Целыми держим только «атомарные» визуальные блоки — карточки, графики, строки
+     таблиц, чипы-статы. Контейнеры с текстом/списками (.d-block, .panel, .lead,
+     .roster, колонки .two-col>div) РАЗРЕШАЕМ резать: иначе они прыгали целиком и
+     отрывали заголовок раздела от контента, оставляя пустоту. */
+  .kpi,.card,.bv,.dir,.thesis,.d-stats,.dhead,
+  .conf-legend .cl,.bv-wrap>.bv-head,.src-list .s,
+  .cmp tr,tbody tr,img,.chart{
     page-break-inside:avoid; break-inside:avoid;
   }
-  /* заголовок/подпись держится вместе со своим блоком */
-  h1,h2,h3,h4,h5,.eyebrow,.bv-head,.roster h4,.panel h3{
+  /* заголовок и его подзаголовок/lead держатся вместе со следующим блоком */
+  h1,h2,h3,h4,h5,.eyebrow,.bv-head,.dhead,.roster h4,.panel h3,.lead{
     page-break-after:avoid; break-after:avoid;
   }
 }

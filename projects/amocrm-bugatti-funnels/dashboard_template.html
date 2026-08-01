@@ -1,0 +1,815 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Воронка «Магазин» — Bugatti · дашборд</title>
+<style>
+:root{--bg:#0f1115;--panel:#171a21;--panel2:#1d212b;--line:#2a2f3a;--ink:#e8eaed;--mut:#8b93a3;--dim:#5a6273;
+--acc:#d9a441;--acc2:#4a90d9;--lvl2:#9b7bd4;--good:#3fb27f;--bad:#c25b54;--warn:#c9923f;--track:#0c0e12;--r:10px;}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.45}
+.wrap{max-width:1180px;margin:0 auto;padding:24px 20px 80px}
+h1{font-size:20px;font-weight:650;margin:0 0 2px;letter-spacing:.2px}
+.sub{color:var(--mut);font-size:12.5px;margin-bottom:20px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:18px}
+.pill{background:var(--panel);border:1px solid var(--line);color:var(--mut);padding:7px 13px;border-radius:99px;cursor:pointer;font-size:12.5px;transition:.15s;user-select:none}
+.pill:hover{border-color:var(--dim);color:var(--ink)}
+.pill.on{background:var(--acc);color:#1a1206;border-color:var(--acc);font-weight:600}
+.pill.cmp{margin-left:auto;font-size:11.5px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:16px 17px}
+.kpi{cursor:pointer;transition:.15s;position:relative}
+.kpi:hover{border-color:var(--dim);background:var(--panel2)}
+.kpi .lab{color:var(--mut);font-size:12px;font-weight:500;letter-spacing:.3px;text-transform:uppercase;margin-bottom:9px}
+.kpi .big{font-size:33px;font-weight:680;letter-spacing:-.5px;line-height:1}
+.kpi .big small{font-size:15px;color:var(--mut);font-weight:500;letter-spacing:0}
+.kpi .split{display:flex;gap:14px;margin-top:11px}
+.kpi .split .s{font-size:12px}
+.kpi .split .s b{font-size:17px;font-weight:650;display:block;line-height:1.1}
+.kpi .split .s.n b{color:var(--good)} .kpi .split .s.r b{color:var(--acc2)}
+.kpi .split .s span{color:var(--mut);font-size:10.5px;text-transform:uppercase;letter-spacing:.3px}
+.kpi .delta{font-size:12px;margin-top:9px}
+.kpi .note{font-size:11px;color:var(--dim);margin-top:9px;border-top:1px dashed var(--line);padding-top:8px}
+.up{color:var(--good)} .down{color:var(--bad)}
+.chev{position:absolute;top:15px;right:16px;color:var(--dim);font-size:11px}
+.drill{grid-column:1/-1;background:var(--panel2);border:1px solid var(--line);border-radius:var(--r);padding:18px 20px;margin:-2px 0 14px;display:none}
+.drill.open{display:block;animation:fade .2s ease}
+@keyframes fade{from{opacity:0;transform:translateY(-4px)}to{opacity:1}}
+.drill h3{margin:0 0 14px;font-size:13.5px;font-weight:600}
+.drill h3 span{color:var(--mut);font-weight:400}
+.dcols{display:grid;grid-template-columns:1fr 1fr;gap:26px}
+@media(max-width:760px){.grid3{grid-template-columns:1fr}.dcols{grid-template-columns:1fr}}
+.h4{font-size:11.5px;text-transform:uppercase;letter-spacing:.4px;color:var(--mut);margin:0 0 10px;font-weight:600}
+.row{display:flex;align-items:center;gap:10px;margin-bottom:7px;font-size:12.5px}
+.row .nm{width:120px;color:var(--ink);flex-shrink:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .track{flex:1;background:var(--track);border-radius:5px;height:17px;overflow:hidden;position:relative;display:flex;gap:2px}
+.row .fill{height:100%;background:var(--acc2);min-width:2px}
+.row .val{width:78px;text-align:right;color:var(--mut);flex-shrink:0;font-variant-numeric:tabular-nums}
+.fill.g{background:var(--good)} .fill.b{background:var(--bad)} .fill.w{background:var(--warn)} .fill.a{background:var(--acc)}
+.fill.nw{background:var(--good)} .fill.rt{background:var(--acc2)}
+/* ── итоги периода ── */
+.summary{background:linear-gradient(135deg,rgba(217,164,65,.07),rgba(217,164,65,.02));border:1px solid rgba(217,164,65,.35);border-radius:var(--r);padding:16px 20px;margin-bottom:14px}
+.summary .h4{color:var(--acc)}
+.summary ul{margin:0;padding:0;list-style:none}
+.summary li{padding:4px 0 4px 16px;position:relative;font-size:13px;line-height:1.5}
+.summary li::before{content:'';position:absolute;left:0;top:9px;width:7px;height:7px;border-radius:2px;background:var(--acc)}
+.summary b{font-variant-numeric:tabular-nums}
+/* ── прямо сейчас ── */
+.nowline{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:18px}
+.nowlab{font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:var(--dim)}
+.nowchip{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:7px 13px;font-size:12.5px;color:var(--mut);display:flex;gap:8px;align-items:baseline}
+.nowchip b{font-size:17px;color:var(--ink);font-variant-numeric:tabular-nums}
+.nowchip.hot{border-color:rgba(217,164,65,.5)} .nowchip.hot b{color:var(--acc)}
+/* ── секции ── */
+.section{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:18px 20px;margin-bottom:14px}
+.section>.head{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;flex-wrap:wrap;gap:10px}
+.section h2{font-size:15px;font-weight:620;margin:0}
+.section h2 small{color:var(--mut);font-weight:400;font-size:12px;display:block;margin-top:3px}
+.toggle{display:flex;gap:6px}.toggle .pill{padding:5px 11px;font-size:12px}
+.legend{font-size:11px;color:var(--dim);margin-top:6px}
+/* ── поток по дням ── */
+.flowleg{display:flex;flex-wrap:wrap;gap:12px;font-size:11.5px;color:var(--mut);margin-bottom:12px}
+.flowleg span{display:flex;align-items:center;gap:5px}
+.flowleg i{width:9px;height:9px;border-radius:2px;display:inline-block}
+#flowChart{position:relative}
+#flowChart svg{display:block}
+.tt{position:fixed;z-index:50;background:#242936;border:1px solid var(--dim);border-radius:8px;padding:9px 12px;font-size:12px;pointer-events:none;display:none;box-shadow:0 6px 22px rgba(0,0,0,.5);min-width:150px}
+.tt .tth{font-weight:600;margin-bottom:5px}
+.tt .ttr{display:flex;align-items:center;gap:6px;padding:1.5px 0;color:var(--mut)}
+.tt .ttr i{width:8px;height:8px;border-radius:2px;flex-shrink:0}
+.tt .ttr b{margin-left:auto;color:var(--ink);font-variant-numeric:tabular-nums;padding-left:12px}
+.tt .ttt{border-top:1px solid var(--line);margin-top:5px;padding-top:5px}
+/* ── воронка ── */
+.funnelv{max-width:560px;margin:4px auto 0}
+.fstep{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:11px 13px;cursor:pointer;transition:.13s}
+.fstep:hover{border-color:var(--dim)}
+.fstep .ftop{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:7px}
+.fstep .ftitle{font-size:13px;font-weight:550}
+.fstep .fnums{font-size:13px;font-variant-numeric:tabular-nums}
+.fstep .fpct{color:var(--mut);font-size:11.5px;margin-left:5px}
+.fstep .ftrack{height:14px;background:var(--track);border-radius:5px;overflow:hidden;display:flex;gap:2px}
+.fstep .ffill{height:100%;display:block}
+.fstep .ffill.nw{background:var(--good)} .fstep .ffill.rt{background:var(--acc2)}
+.fstep.fwon{border-color:#2d7d5a;background:#16241d}
+.fstep.fwon .ftitle{color:var(--good)}
+.farrow{text-align:center;color:var(--dim);font-size:15px;line-height:1;margin:6px 0}
+.fbranchlabel{text-align:center;font-size:10.5px;text-transform:uppercase;letter-spacing:.5px;color:var(--dim);margin:4px 0 8px}
+.fbranches{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:560px){.fbranches{grid-template-columns:1fr}}
+.fdet.open{margin-top:4px}
+.sidebox{max-width:560px;margin:14px auto 0;background:rgba(217,164,65,.06);border:1px dashed var(--warn);border-radius:8px;padding:11px 14px}
+.sidehead{font-size:11px;text-transform:uppercase;letter-spacing:.4px;color:var(--warn);margin-bottom:5px}
+.sideval{font-size:20px;font-weight:650;font-variant-numeric:tabular-nums}
+.rgroup{margin-bottom:3px}
+.rhead{display:flex;align-items:center;gap:8px;padding:7px 6px;border-radius:6px;cursor:pointer;font-size:12.5px;transition:.12s}
+.rhead:hover{background:var(--panel)}
+.rhead .rchev{color:var(--lvl2);font-size:10px;width:10px;flex-shrink:0}
+.rhead .rname{flex:0 0 118px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rhead .rbar{flex:1;height:15px;background:var(--track);border-radius:5px;overflow:hidden;margin:0 4px}
+.rhead .rbarfill{display:block;height:100%;background:var(--lvl2);border-radius:5px;min-width:2px}
+.rhead .rcount{flex:0 0 auto;color:var(--lvl2);font-weight:600;font-variant-numeric:tabular-nums;width:42px;text-align:right}
+.rhead.rdis .rbarfill{background:var(--dim)}
+.rhead.rdis{cursor:default;opacity:.45}.rhead.rdis:hover{background:none}
+.rbody{display:none;padding:6px 6px 10px 24px}
+.rbody.open{display:block;animation:fade .15s ease}
+.stack-leg{display:flex;gap:16px;font-size:11px;color:var(--mut);margin-bottom:11px}
+.stack-leg i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px;vertical-align:middle}
+.stack-leg .i-n{background:var(--good)} .stack-leg .i-r{background:var(--acc2)}
+.badge{display:inline-block;background:rgba(217,164,65,.15);border:1px solid rgba(217,164,65,.5);color:var(--acc);border-radius:5px;font-size:10.5px;padding:1px 7px;margin-left:7px;vertical-align:1px}
+.chanfilter{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:14px;padding-top:4px;border-top:1px dashed var(--line)}
+.chanfilter .clab{font-size:11px;color:var(--dim);text-transform:uppercase;letter-spacing:.4px;margin-right:4px}
+.chip{background:var(--panel2);border:1px solid var(--line);color:var(--mut);padding:4px 10px;border-radius:99px;cursor:pointer;font-size:12px;transition:.13s;user-select:none}
+.chip:hover{border-color:var(--dim)}
+.chip.on{background:rgba(74,144,217,.16);border-color:var(--acc2);color:var(--ink)}
+.chip.allbtn{font-weight:600}
+.fstep .ffill.sgf-paid{background:var(--acc)} .fstep .ffill.sgf-org{background:var(--good)} .fstep .ffill.sgf-part{background:var(--lvl2)} .fstep .ffill.sgf-oth{background:var(--dim)}
+/* ── источники ── */
+.srcmacro{margin-bottom:14px}
+.srchead{display:flex;align-items:center;gap:10px;padding:8px 6px;cursor:pointer;border-radius:6px;transition:.12s}
+.srchead:hover{background:var(--panel2)}
+.srchead .scname{flex:0 0 150px;font-size:13px;font-weight:600}
+.srchead .scbar{flex:1;height:18px;background:var(--track);border-radius:5px;overflow:hidden}
+.srchead .scfill{display:block;height:100%;border-radius:5px}
+.srchead .sccount{flex:0 0 64px;text-align:right;font-weight:650;font-variant-numeric:tabular-nums}
+.srchead .scchev{color:var(--mut);font-size:10px;width:10px}
+.mac-paid .scfill{background:var(--acc)} .mac-paid .sccount{color:var(--acc)}
+.mac-org .scfill{background:var(--good)} .mac-org .sccount{color:var(--good)}
+.mac-part .scfill{background:var(--lvl2)} .mac-part .sccount{color:var(--lvl2)}
+.mac-oth .scfill{background:var(--dim)} .mac-oth .sccount{color:var(--mut)}
+.srcbody{display:none;padding:4px 6px 10px 26px}
+.srcbody.open{display:block;animation:fade .15s ease}
+.srcleaf{margin-bottom:2px}
+.srcleafhead{display:flex;align-items:center;gap:8px;padding:5px 6px;border-radius:6px;cursor:pointer;font-size:12px}
+.srcleafhead:hover{background:var(--panel)}
+.srcleafhead .slchev{color:var(--dim);font-size:9px;width:9px}
+.srcleafhead .slname{flex:0 0 132px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--mut)}
+.srcleafhead .slbar{flex:1;height:13px;background:var(--track);border-radius:4px;overflow:hidden}
+.srcleafhead .slfill{display:block;height:100%;background:var(--dim);border-radius:4px}
+.srcleafhead .slcount{flex:0 0 42px;text-align:right;font-variant-numeric:tabular-nums;color:var(--mut)}
+.srcleafbody{display:none;padding:4px 6px 8px 24px}
+.srcleafbody.open{display:block}
+/* ── конверсия по каналам ── */
+.convrow{display:grid;grid-template-columns:150px 74px 1fr 1fr 1fr;gap:10px;align-items:center;padding:6px 4px;border-bottom:1px solid var(--line);font-size:12.5px}
+.convrow.hd{color:var(--mut);font-size:10.5px;text-transform:uppercase;letter-spacing:.3px;border-bottom:1px solid var(--dim)}
+.convrow.tot{border-bottom:none;font-weight:650;background:var(--panel2);border-radius:6px}
+.convrow .cnum{text-align:right;font-variant-numeric:tabular-nums}
+.convcell{display:flex;align-items:center;gap:8px}
+.convcell .ctrack{flex:1;height:13px;background:var(--track);border-radius:4px;overflow:hidden}
+.convcell .cfill{display:block;height:100%;border-radius:4px;min-width:1px}
+.convcell .cval{flex:0 0 76px;text-align:right;font-variant-numeric:tabular-nums;color:var(--mut);font-size:11.5px}
+.convcell .cval b{color:var(--ink);font-size:12.5px}
+@media(max-width:760px){.convrow{grid-template-columns:110px 50px 1fr 1fr 1fr;gap:6px}}
+/* ── молчуны ── */
+.silband{display:flex;height:34px;border-radius:7px;overflow:hidden;gap:2px;background:var(--track);margin:12px 0 14px}
+.silband div{min-width:3px}
+.silcards{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+@media(max-width:760px){.silcards{grid-template-columns:1fr 1fr}}
+.silc{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:11px 13px}
+.silc .sv{font-size:21px;font-weight:650;font-variant-numeric:tabular-nums}
+.silc .sl{font-size:11.5px;color:var(--mut);margin-top:3px;line-height:1.35}
+.silc .sp{font-size:11px;color:var(--dim);margin-top:2px}
+/* ── потери ── */
+.losscols{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:760px){.losscols{grid-template-columns:1fr}}
+.losscard{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:14px 16px}
+.losscard .lh{display:flex;align-items:baseline;gap:10px;margin-bottom:4px}
+.losscard .lh b{font-size:23px;font-variant-numeric:tabular-nums}
+.losscard .lh span{font-size:13px;font-weight:600}
+.losscard .ld{font-size:11.5px;color:var(--mut);margin-bottom:12px;line-height:1.4}
+/* ── динамика ── */
+.snapwrap{display:grid;grid-template-columns:1fr 1fr;gap:24px}
+@media(max-width:760px){.snapwrap{grid-template-columns:1fr}}
+.snaprow{display:grid;grid-template-columns:160px 50px 50px 54px;gap:8px;font-size:12px;padding:4px 0;border-bottom:1px solid var(--line);align-items:center}
+.snaprow.hd{color:var(--mut);font-size:10.5px;text-transform:uppercase;letter-spacing:.3px;border-bottom:1px solid var(--dim)}
+.snaprow .d{text-align:right;font-variant-numeric:tabular-nums}
+.dyntabs{display:flex;gap:6px;margin-bottom:14px}
+.spark-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:13px}
+@media(max-width:760px){.spark-grid{grid-template-columns:1fr 1fr}}
+.spark{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:11px 12px}
+.spark .st{font-size:11.5px;color:var(--mut);margin-bottom:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.spark .sv{font-size:19px;font-weight:650;font-variant-numeric:tabular-nums;margin-bottom:5px}
+.slider-wrap{margin:8px 0 18px}.slider-wrap input{width:100%}
+.curdate{font-weight:600;color:var(--acc)}
+.barsnap{display:flex;align-items:flex-end;gap:7px;height:180px;padding:10px 0;border-bottom:1px solid var(--line)}
+.barsnap .b{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:5px;height:100%}
+.barsnap .bb{width:100%;background:linear-gradient(180deg,#4a90d9,#3a6ea5);border-radius:4px 4px 0 0;min-height:2px;transition:height .12s}
+.barsnap .bn{font-size:9.5px;color:var(--dim);text-align:center;line-height:1.1;height:26px;overflow:hidden}
+.barsnap .bv{font-size:10.5px;color:var(--mut);font-variant-numeric:tabular-nums}
+.foot{color:var(--dim);font-size:11px;margin-top:30px;border-top:1px solid var(--line);padding-top:14px;line-height:1.6}
+.funnel-note{font-size:11px;color:var(--dim)}
+/* ── печать (светлый отчёт) ── */
+@media print{
+  :root{--bg:#fff;--panel:#fff;--panel2:#f4f6f8;--line:#d5dae1;--ink:#181c22;--mut:#4c5561;--dim:#707a88;--track:#e8ebef;}
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  body{font-size:12px}
+  .wrap{max-width:100%;padding:0}
+  .bar,.dyntabs,.slider-wrap,.chev,.toggle,.chanfilter,.tt,.ionly{display:none!important}
+  .drill{display:none!important}
+  .kpi{cursor:default}
+  .section,.card,.summary{break-inside:avoid;border-color:#d5dae1}
+  .section{page-break-inside:avoid}
+  #sec-dyn,#sec-funnel{page-break-before:always;page-break-inside:auto}
+  .fstep.fwon{background:#e9f5ef;border-color:#3fb27f}
+  .summary{background:#faf5ea;border-color:#d9a441}
+  .nowchip.hot{border-color:#d9a441}
+  .foot{page-break-inside:avoid}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Воронка «Магазин» — Bugatti</h1>
+  <div class="sub" id="subline"></div>
+
+  <!-- 2. периоды -->
+  <div class="bar" id="periodBar"></div>
+
+  <!-- 3. итоги периода -->
+  <div class="summary" id="summary"></div>
+
+  <!-- 4. прямо сейчас -->
+  <div class="nowline" id="nowline"></div>
+
+  <!-- 5. KPI + дриллы -->
+  <div class="grid3" id="kpiGrid"></div>
+  <div class="drill" id="drill_obr"></div>
+  <div class="drill" id="drill_off"></div>
+  <div class="drill" id="drill_won"></div>
+
+  <!-- 6. поток обращений по дням -->
+  <div class="section" id="sec-flow">
+    <div class="head"><h2>Поток обращений по дням <small>сколько пришло каждый день · цвет = канал (куда написал клиент)</small></h2></div>
+    <div class="flowleg" id="flowLeg"></div>
+    <div id="flowChart"></div>
+    <div class="legend" id="flowNote"></div>
+  </div>
+
+  <!-- 7. источники -->
+  <div class="section" id="sec-src">
+    <div class="head"><h2>Источники привлечения <small>«откуда узнал» · только сделки с заполненным источником · поле введено в мае 2026</small></h2></div>
+    <div id="srcFill" class="legend" style="margin-bottom:14px"></div>
+    <div id="sourcesBlock"></div>
+  </div>
+
+  <!-- 8. воронка -->
+  <div class="section" id="sec-funnel">
+    <div class="head"><h2>Воронка продаж <small>путь заявки: от обращения до реализации · «Закрыто» (молчуны 7 дн) — вылет, не показан</small></h2>
+      <div class="toggle" id="dsToggle"><span class="pill on" id="ds_all" onclick="setDataset('all')">Все сделки</span><span class="pill" id="ds_src" onclick="setDataset('src')">С источником</span></div></div>
+    <div class="toggle" id="funnelSubAll" style="margin-bottom:12px"><span class="pill on" id="fm_all" onclick="setFunnel('all')">Все</span><span class="pill" id="fm_new" onclick="setFunnel('new')">Новые</span><span class="pill" id="fm_rep" onclick="setFunnel('rep')">Повторные</span></div>
+    <div class="toggle" id="funnelSubSrc" style="margin-bottom:12px;display:none"></div>
+    <div class="chanfilter" id="chanFilter"></div>
+    <div class="stack-leg" id="funnelLeg"><span><i class="i-n"></i>новые</span><span><i class="i-r"></i>повторные</span></div>
+    <div class="funnelv" id="funnel"></div>
+    <div class="sidebox" id="offside"></div>
+    <div class="legend" id="funnelLegend"></div>
+  </div>
+
+  <!-- 9. конверсия по каналам -->
+  <div class="section" id="sec-conv">
+    <div class="head"><h2>Конверсия по каналам <small>когорта созданных в периоде · этап засчитан по всей судьбе сделки</small></h2></div>
+    <div id="convTable"></div>
+    <div class="legend">→ офлайн = дошла до «Передали в оффлайн» или «Оффлайн/резерв» · → оплата = «Счёт выставлен» или «В пути» · продажа = «✅ Реализовано» онлайн.</div>
+  </div>
+
+  <!-- 10. молчуны -->
+  <div class="section" id="sec-sil">
+    <div class="head"><h2>Молчуны <small>судьба ушедших в «Ожидание ответа» за период · клиент замолчал — что дальше</small></h2></div>
+    <div id="silBlock"></div>
+    <div class="legend">Ручной реанимации нет — сделка оживает, только если клиент сам напишет (робот вернёт её в работу). На 7-й день молчания робот закрывает сделку.</div>
+  </div>
+
+  <!-- 11. потери -->
+  <div class="section" id="sec-loss">
+    <div class="head"><h2>Потери <small>кто и почему закрыт за период · «Тест» исключён · стартовый долг марта — в остатке начала, не здесь</small></h2></div>
+    <div class="losscols" id="lossCols"></div>
+    <div class="legend" id="lossNote"></div>
+  </div>
+
+  <!-- 12. остаток и динамика -->
+  <div class="section" id="sec-dyn">
+    <div class="head"><h2>Остаток и динамика по этапам <small>реконструкция на каждый день · весь диапазон данных · рабочие + финалы, без блогеров</small></h2></div>
+    <h4 class="h4">Остаток: старт аналитики (01.03) → сегодня</h4>
+    <div class="snapwrap" id="snapCols"></div><div style="height:22px"></div>
+    <div class="dyntabs"><span class="pill on" id="dt_b" onclick="setDyn('b')">Графики динамики</span><span class="pill" id="dt_a" onclick="setDyn('a')">Бары + ползунок</span></div>
+    <div class="slider-wrap"><div style="font-size:12px;color:var(--mut);margin-bottom:6px">Дата среза: <span class="curdate" id="curDate"></span></div><input type="range" id="dateSlider" min="0" value="0"></div>
+    <div id="dynB" class="spark-grid"></div><div id="dynA" class="barsnap" style="display:none"></div>
+  </div>
+
+  <!-- 13. подвал -->
+  <div class="foot" id="foot"></div>
+</div>
+<div class="tt" id="tt"></div>
+
+<script>/*__ENGINE__*/</script>
+<script>
+const RAW=/*__DATA__*/null;
+const E=FunnelEngine.createEngine(RAW);
+const SN=E.STAGE_NAMES, CHANNELS=E.CHANNELS, CHD=E.CHAN_DISP;
+const fmt=n=>(n||0).toLocaleString('ru-RU');
+const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const chn=c=>CHD[c]||c;
+// категориальная палитра каналов — проверена валидатором dataviz (dark #171a21 и печать #fff):
+// L в допуске, хрома ≥ 0.1, CVD-разделение соседних ≥ 28, контраст ≥ 3:1. «Другое» — нейтральный fold-слот.
+const CHCOL={'Above':'#4a90d9','Bgt Disc':'#bd8a2d','WZ':'#21a49d','Bgt Alm':'#cf6a52','Bgt Ast':'#9b7bd4','Entiere':'#35a06f','Другое':'#8b93a3'};
+
+const PER=E.listPeriods();
+const perByKey={};PER.forEach(p=>perByKey[p.key]=p);
+let curKey=perByKey['w7']?'w7':PER[0].key;
+let cmpOn=true,funnelMode='all',dynMode='b',dataset='all',srcGroup='all';
+let chanSel=new Set(CHANNELS);
+const chOn=c=>chanSel.has(c);
+
+// кэш расчётов по периоду
+const cache={};
+function calc(key){
+  if(cache[key])return cache[key];
+  const p=perByKey[key];
+  const r={
+    m:E.metrics(p.A,p.B), cl:E.closures(p.A,p.B), sil:E.silencers(p.A,p.B),
+    conv:E.conversion(p.A,p.B), flow:E.dailyFlow(p.A,p.B),
+    fun:E.funnel(p.A,p.B), funSrc:E.funnelSrc(p.A,p.B), src:E.sources(p.A,p.B),
+    pm:null,pcl:null
+  };
+  if(p.prev){r.pm=E.metrics(p.prev[0],p.prev[1]);r.pcl=E.closures(p.prev[0],p.prev[1]);}
+  cache[key]=r;return r;
+}
+const NOW=E.nowStats();
+const DYN=E.dynamics();
+
+// ── шапка и периоды ──
+function dtStr(t){const d=new Date((t+E.tz)*1000);
+  return String(d.getUTCDate()).padStart(2,'0')+'.'+String(d.getUTCMonth()+1).padStart(2,'0')+'.'+d.getUTCFullYear()+' '+String(d.getUTCHours()).padStart(2,'0')+':'+String(d.getUTCMinutes()).padStart(2,'0');}
+const pb=document.getElementById('periodBar');
+PER.forEach(p=>{const s=document.createElement('span');s.className='pill';s.id='per_'+p.key;
+  s.textContent=p.label.replace(' 2026','');s.onclick=()=>{curKey=p.key;render()};pb.appendChild(s);});
+const cmp=document.createElement('span');cmp.className='pill cmp on';cmp.textContent='△ сравнение с пред.';
+cmp.onclick=()=>{cmpOn=!cmpOn;cmp.classList.toggle('on',cmpOn);render()};pb.appendChild(cmp);
+
+function deltaHtml(cur,prev){if(!cmpOn||prev==null)return '';const diff=cur-prev;
+  if(prev===0&&cur===0)return '<div class="delta" style="color:var(--dim)">—</div>';
+  const pct=prev?Math.round(diff/prev*100):100;const cls=diff>=0?'up':'down';const s=diff>=0?'+':'';
+  return `<div class="delta ${cls}">${s}${fmt(diff)} (${s}${pct}%) к пред. периоду</div>`;}
+function pctOf(a,b){return b?Math.round(a/b*100):0;}
+
+// ── 3. итоги периода ──
+function buildSummary(C,p){
+  const m=C.m,pm=C.pm,cl=C.cl,sil=C.sil;
+  const li=[];
+  let obrTxt=`Обращений — <b>${fmt(m.obr)}</b> (новых ${fmt(m.newTotal)}, повторных ${fmt(m.retTotal)})`;
+  if(cmpOn&&pm){const d=m.obr-pm.obr;const pc=pm.obr?Math.round(d/pm.obr*100):100;
+    obrTxt+=` — <span class="${d>=0?'up':'down'}">${d>=0?'+':''}${pc}% к пред. периоду</span>`;}
+  li.push(obrTxt+'.');
+  li.push(m.won?`Онлайн-продаж — <b>${fmt(m.won)}</b> на <b>${fmt(m.wonSum)} ₸</b>${m.wonPriceCnt<m.won?` (сумма указана у ${fmt(m.wonPriceCnt)})`:''}.`
+    :'Онлайн-продаж за период не было.');
+  li.push(`Передано в офлайн — <b>${fmt(m.off)}</b> сделок: потенциал офлайн-продаж, факт фиксируется в магазине.`);
+  const reasons={};[cl.entry,cl.wait,cl.other].forEach(b=>{for(const k in b.reasons)reasons[k]=(reasons[k]||0)+b.reasons[k];});
+  const top=Object.entries(reasons).sort((a,b)=>b[1]-a[1])[0];
+  if(top)li.push(`Главная причина потерь — «${esc(top[0])}»: <b>${fmt(top[1])}</b> из ${fmt(cl.total)} закрытий (отсев на входе ${fmt(cl.entry.count)}, потери дожима ${fmt(cl.wait.count)}).`);
+  if(sil.entered)li.push(`Молчуны: ушло в ожидание <b>${fmt(sil.entered)}</b> → ожили сами ${fmt(sil.revived)} (${pctOf(sil.revived,sil.entered)}%), закрыто роботом ${fmt(sil.closedRobot)}, ещё ждут ${fmt(sil.waiting)}.`);
+  document.getElementById('summary').innerHTML=`<div class="h4">Итоги периода · ${esc(p.label)}</div><ul>${li.map(x=>`<li>${x}</li>`).join('')}</ul>`;
+}
+
+// ── 4. прямо сейчас ──
+function buildNow(){
+  const chips=[
+    ['Не разобрано',NOW.unsorted+NOW.fresh,'hot','Неразобранное + Новая заявка — дневная очередь'],
+    ['В ожидании ответа',NOW.waiting,'','клиент молчит, робот закроет на 7-й день'],
+    ['На возвратных этапах',NOW.returns,'','вернулись — разобрать как обычные заявки'],
+    ['В работе',NOW.working,'','оффлайн/резерв, счёт, в пути']];
+  document.getElementById('nowline').innerHTML=`<span class="nowlab">Прямо сейчас →</span>`+
+    chips.map(([l,v,c,t])=>`<span class="nowchip ${c}" title="${esc(t)}"><b>${fmt(v)}</b>${l}</span>`).join('')+
+    `<span class="nowlab" style="text-transform:none;letter-spacing:0">на момент слепка · не зависит от периода</span>`;
+}
+
+// ── 5. KPI + дриллы ──
+function barRows(obj,keys,cls,nameW){const max=Math.max(...keys.map(k=>obj[k]||0),1);
+  return keys.filter(k=>(obj[k]||0)>0).map(k=>{const v=obj[k]||0;const w=Math.round(v/max*100);
+    return `<div class="row"><div class="nm"${nameW?` style="flex:0 0 ${nameW}px;width:${nameW}px"`:''}>${esc(chn(k))}</div><div class="track"><div class="fill ${cls}" style="width:${w}%"></div></div><div class="val">${fmt(v)}</div></div>`;}).join('');}
+function reasonRows(obj){const keys=Object.keys(obj).sort((a,b)=>obj[b]-obj[a]);
+  const max=Math.max(...keys.map(k=>obj[k]),1);
+  return keys.map(k=>`<div class="row"><div class="nm" style="width:170px">${esc(k)}</div><div class="track"><div class="fill b" style="width:${Math.round(obj[k]/max*100)}%"></div></div><div class="val">${fmt(obj[k])}</div></div>`).join('')||'<div style="color:var(--dim);font-size:12px">нет за период</div>';}
+function stackRows(obj,keys){
+  const max=Math.max(...keys.map(k=>(obj[k]||[0,0])[0]+(obj[k]||[0,0])[1]),1);
+  return keys.filter(k=>((obj[k]||[0,0])[0]+(obj[k]||[0,0])[1])>0).map(k=>{
+    const nw=(obj[k]||[0,0])[0],rt=(obj[k]||[0,0])[1];
+    return `<div class="row"><div class="nm">${esc(chn(k))}</div><div class="track">
+      <div class="fill nw" style="width:${nw/max*100}%"></div><div class="fill rt" style="width:${rt/max*100}%"></div>
+      </div><div class="val">${fmt(nw)} / ${fmt(rt)}</div></div>`;}).join('');}
+
+function buildKpi(C){
+  const m=C.m,pm=C.pm;
+  const g=document.getElementById('kpiGrid');g.innerHTML='';
+  const c1=document.createElement('div');c1.className='card kpi';c1.onclick=()=>toggleDrill('obr');
+  c1.innerHTML=`<div class="chev">▾ детали</div><div class="lab">Обращения</div><div class="big">${fmt(m.obr)}</div>
+    <div class="split"><div class="s n"><span>новые</span><b>${fmt(m.newTotal)}</b></div><div class="s r"><span>повторные</span><b>${fmt(m.retTotal)}</b></div></div>
+    ${deltaHtml(m.obr,pm?pm.obr:null)}<div class="note">Поток за период: новые + повторные</div>`;
+  g.appendChild(c1);
+  const c2=document.createElement('div');c2.className='card kpi';c2.onclick=()=>toggleDrill('off');
+  c2.innerHTML=`<div class="chev">▾ детали</div><div class="lab">Передано в офлайн</div><div class="big">${fmt(m.off)}</div>
+    <div class="delta" style="color:var(--mut);font-size:11.5px;margin-top:5px">уник. сделок</div>
+    ${deltaHtml(m.off,pm?pm.off:null)}<div class="note">Потенциал, не выручка — факт продажи фиксируется в магазине</div>`;
+  g.appendChild(c2);
+  const c3=document.createElement('div');c3.className='card kpi';c3.onclick=()=>toggleDrill('won');
+  c3.innerHTML=`<div class="chev">▾ детали</div><div class="lab">Онлайн-продажи</div>
+    <div class="big">${fmt(m.won)} <small>/ с суммой ${fmt(m.wonPriceCnt)}</small></div>
+    <div class="delta" style="color:var(--mut);font-size:11.5px;margin-top:5px">${fmt(m.wonSum)} ₸ выручка</div>
+    ${deltaHtml(m.won,pm?pm.won:null)}<div class="note">Только онлайн в CRM. Средний чек не считаем — суммы ведутся не всегда</div>`;
+  g.appendChild(c3);
+}
+function toggleDrill(id){['obr','off','won'].forEach(x=>{const el=document.getElementById('drill_'+x);
+  if(x===id)el.classList.toggle('open');else el.classList.remove('open');});}
+const RET_TYPES=['с закрытых','с реализовано','с игнора','с оффлайна'];
+function buildDrillObr(C){
+  const m=C.m;
+  const totals=RET_TYPES.map(rt=>Object.values(m.retCh[rt]||{}).reduce((a,b)=>a+b,0));
+  const max=Math.max(...totals,1);
+  const retBlocks=RET_TYPES.map((rt,idx)=>{
+    const tot=totals[idx];const w=Math.round(tot/max*100);
+    const body=tot?barRows(m.retCh[rt]||{},CHANNELS,'rt'):'<div style="color:var(--dim);font-size:12px">нет за период</div>';
+    return `<div class="rgroup"><div class="rhead${tot?'':' rdis'}" onclick="toggleRet(${idx})">
+        <span class="rchev" id="rchev_${idx}">▸</span><span class="rname">${rt}</span>
+        <span class="rbar"><span class="rbarfill" style="width:${w}%"></span></span>
+        <span class="rcount">${fmt(tot)}</span></div>
+      <div class="rbody" id="rbody_${idx}">${body}</div></div>`;
+  }).join('');
+  const rw=m.retWho;const rwMax=Math.max(rw.silent,rw.refused,rw.buyer,1);
+  const rwRow=(name,v,note,badge)=>`<div class="row"><div class="nm" style="width:172px">${name}${badge||''}</div>
+    <div class="track"><div class="fill a" style="width:${Math.round(v/rwMax*100)}%"></div></div>
+    <div class="val">${fmt(v)}</div></div><div style="font-size:10.5px;color:var(--dim);margin:-4px 0 8px 2px">${note}</div>`;
+  document.getElementById('drill_obr').innerHTML=
+    `<h3>Обращения <span>— ${fmt(m.obr)} за период</span></h3><div class="dcols">
+     <div><div class="h4">Новые по каналам · ${fmt(m.newTotal)}</div>${barRows(m.newByCh,CHANNELS,'nw')}</div>
+     <div><div class="h4" style="color:var(--lvl2)">Повторные по типу × канал · ${fmt(m.retTotal)}</div>${retBlocks}</div></div>
+     <div style="margin-top:18px"><div class="h4" style="color:var(--acc)">Кто вернулся (возвратные сделки, созданные в периоде)</div>
+     ${rwRow('Ожил молчун',rw.silent,'прошлую сделку закрыл робот за молчание — клиент написал снова')}
+     ${rwRow('Вернулся отказник',rw.refused,'прошлая закрыта с причиной (дорого, нет размера…)')}
+     ${rwRow('Повторный покупатель',rw.buyer,'уже покупал — ≈13% покупают снова, в ~10 раз выше остальных возвратов','<span class="badge">★ золотой сегмент</span>')}
+     <div class="legend">Возвраты «с игнора»/«с оффлайна» — оживление той же сделки, в этот разрез не входят.</div></div>`;
+}
+function toggleRet(i){const b=document.getElementById('rbody_'+i);const c=document.getElementById('rchev_'+i);
+  const open=b.classList.toggle('open');c.textContent=open?'▾':'▸';}
+function buildDrillOff(C){
+  document.getElementById('drill_off').innerHTML=
+    `<h3>Передано в офлайн <span>— ${fmt(C.m.off)} сделок · из какого канала и дожимаем ли вернувшихся</span></h3>
+     <div class="stack-leg"><span><i class="i-n"></i>новые</span><span><i class="i-r"></i>повторные</span></div>
+     ${stackRows(C.m.offChNR,CHANNELS)||'<div style="color:var(--dim);font-size:12px">нет данных за период</div>'}
+     <div class="legend">Значения: новые / повторные. Малые числа в абсолюте.</div>`;
+}
+function buildDrillWon(C){
+  const m=C.m;
+  document.getElementById('drill_won').innerHTML=
+    `<h3>Онлайн-продажи <span>— ${fmt(m.won)} (${fmt(m.wonSum)} ₸)</span></h3><div class="dcols">
+     <div><div class="h4">По каналам × нов/повт</div>
+       <div class="stack-leg"><span><i class="i-n"></i>новые</span><span><i class="i-r"></i>повторные</span></div>
+       ${stackRows(m.wonChNR,CHANNELS)||'<div style="color:var(--dim);font-size:12px">—</div>'}</div>
+     <div><div class="h4">Причина реализации <span style="text-transform:none;color:var(--dim)">(частично)</span></div>${barRows(m.realR,['50/50','100/0','не указано'],'', 120)||'—'}</div></div>`;
+}
+
+// ── 6. поток обращений по дням (стек-бары, SVG) ──
+const tt=document.getElementById('tt');
+function ttShow(html,x,y){tt.innerHTML=html;tt.style.display='block';
+  const r=tt.getBoundingClientRect();
+  tt.style.left=Math.min(x+14,window.innerWidth-r.width-10)+'px';
+  tt.style.top=Math.min(y+14,window.innerHeight-r.height-10)+'px';}
+function ttHide(){tt.style.display='none';}
+function buildFlow(C){
+  const days=C.flow;
+  const el=document.getElementById('flowChart');
+  const chTotals={};days.forEach(d=>{for(const c in d.byCh)chTotals[c]=(chTotals[c]||0)+d.byCh[c];});
+  document.getElementById('flowLeg').innerHTML=CHANNELS.filter(c=>chTotals[c]).map(c=>
+    `<span><i style="background:${CHCOL[c]}"></i>${esc(chn(c))} · ${fmt(chTotals[c])}</span>`).join('');
+  const W=Math.max(el.clientWidth||1100,320),H=210,padL=34,padB=20,padT=8;
+  const iw=W-padL-6,ih=H-padB-padT;
+  const n=days.length;
+  const maxV=Math.max(...days.map(d=>d.total),1);
+  const step=iw/n;const bw=Math.max(step-Math.min(step*.25,3),1.2);
+  const y=v=>padT+ih-(v/maxV*ih);
+  let s=`<svg width="${W}" height="${H}">`;
+  // сетка: 0 / середина / максимум
+  [0,.5,1].forEach(f=>{const vy=y(maxV*f);
+    s+=`<line x1="${padL}" y1="${vy}" x2="${W-4}" y2="${vy}" stroke="var(--line)" stroke-width="1" ${f>0?'stroke-dasharray="2,4"':''}/>`;
+    s+=`<text x="${padL-6}" y="${vy+3.5}" text-anchor="end" font-size="10" fill="var(--dim)">${Math.round(maxV*f)}</text>`;});
+  const lblEvery=Math.ceil(n/14);
+  days.forEach((d,i)=>{
+    const x=padL+i*step+(step-bw)/2;
+    let acc=0;const segs=[];
+    CHANNELS.forEach(c=>{const v=d.byCh[c];if(!v)return;segs.push([c,acc,v]);acc+=v;});
+    segs.forEach(([c,base,v],si)=>{
+      const y1=y(base+v),h=Math.max(y(base)-y(base+v)-(si<segs.length-1?1:0),.8);
+      const top=si===segs.length-1;
+      s+=top?`<path d="M${x} ${y1+h} V${y1+2} Q${x} ${y1} ${x+2} ${y1} H${x+bw-2} Q${x+bw} ${y1} ${x+bw} ${y1+2} V${y1+h} Z" fill="${CHCOL[c]}"/>`
+        :`<rect x="${x}" y="${y1}" width="${bw}" height="${h}" fill="${CHCOL[c]}"/>`;
+    });
+    if(i%lblEvery===0)s+=`<text x="${x+bw/2}" y="${H-6}" text-anchor="middle" font-size="9.5" fill="var(--dim)">${d.label}</text>`;
+    s+=`<rect class="hcol" data-i="${i}" x="${padL+i*step}" y="${padT}" width="${step}" height="${ih}" fill="transparent"/>`;
+  });
+  s+='</svg>';
+  el.innerHTML=s;
+  el.querySelectorAll('.hcol').forEach(r=>{
+    r.addEventListener('mousemove',ev=>{
+      const d=days[+r.dataset.i];
+      const rows=CHANNELS.filter(c=>d.byCh[c]).map(c=>
+        `<div class="ttr"><i style="background:${CHCOL[c]}"></i>${esc(chn(c))}<b>${fmt(d.byCh[c])}</b></div>`).join('');
+      ttShow(`<div class="tth">${d.label}</div>${rows}<div class="ttr ttt">всего<b>${fmt(d.total)}</b></div>`,ev.clientX,ev.clientY);});
+    r.addEventListener('mouseleave',ttHide);});
+  const peak=days.reduce((a,d)=>d.total>a.total?d:a,days[0]||{total:0});
+  document.getElementById('flowNote').innerHTML=days.length?
+    `Обращение = новая сделка или возврат с игнора/оффлайна в этот день. Пик: <b style="color:var(--ink)">${peak.label}</b> — ${fmt(peak.total)}.<span class="ionly"> Наведите на столбик — разбивка по каналам.</span>`:'Нет данных за период.';
+}
+
+// ── 7. источники ──
+const MACRO_META={'Платный':['mac-paid','платная реклама (таргет, маркетплейс, каталог)'],
+  'Органика':['mac-org','пришли сами, без оплаты за лид'],
+  'Партнёры':['mac-part','блогеры в Instagram'],
+  'Прочее':['mac-oth','новые значения поля — группа не назначена']};
+function buildSources(C){
+  const S=C.src;const fill=document.getElementById('srcFill');const el=document.getElementById('sourcesBlock');
+  if(!S||S.filled===0){
+    fill.innerHTML=`За этот период источник не заполнялся (поле введено в мае 2026). Разрез недоступен — это не отсутствие трафика, а отсутствие поля.`;
+    el.innerHTML='';return;}
+  const tot=S.filled+S.empty;
+  fill.innerHTML=`Заполнено <b style="color:var(--ink)">${fmt(S.filled)}</b> из ${fmt(tot)} сделок (${pctOf(S.filled,tot)}%) · без источника: ${fmt(S.empty)} (в разрез не входят). Клик по группе → источники, по источнику → каналы.`;
+  const macroTotals={};let grand=0;
+  for(const g in S.macro){let t=0;for(const lf in S.macro[g])t+=Object.values(S.macro[g][lf]).reduce((a,b)=>a+b,0);macroTotals[g]=t;grand+=t;}
+  const max=Math.max(...Object.values(macroTotals),1);
+  let html='';
+  E.SRC_GROUPS.filter(g=>S.macro[g]).forEach((g,mi)=>{
+    const[cls,desc]=MACRO_META[g]||['mac-oth',''];const mt=macroTotals[g];
+    let leaves='';
+    const leafEntries=Object.entries(S.macro[g]).map(([lf,ch])=>[lf,ch,Object.values(ch).reduce((a,b)=>a+b,0)]).sort((a,b)=>b[2]-a[2]);
+    const lmax=Math.max(...leafEntries.map(x=>x[2]),1);
+    leafEntries.forEach(([lf,ch,lt],li)=>{
+      const chans=CHANNELS.filter(c=>ch[c]);
+      const cmax=Math.max(...chans.map(c=>ch[c]),1);
+      const chRows=chans.sort((a,b)=>ch[b]-ch[a]).map(c=>
+        `<div class="row"><div class="nm">${esc(chn(c))}</div><div class="track"><div class="fill b" style="width:${Math.round(ch[c]/cmax*100)}%"></div></div><div class="val">${fmt(ch[c])}</div></div>`).join('');
+      leaves+=`<div class="srcleaf"><div class="srcleafhead" onclick="toggleSrcLeaf('${mi}_${li}')">
+          <span class="slchev" id="slchev_${mi}_${li}">▸</span><span class="slname">${esc(lf)}</span>
+          <span class="slbar"><span class="slfill" style="width:${Math.round(lt/lmax*100)}%"></span></span>
+          <span class="slcount">${fmt(lt)}</span></div>
+        <div class="srcleafbody" id="slbody_${mi}_${li}"><div class="h4" style="margin:6px 0 6px">${esc(lf)} → по каналам (куда написал)</div>${chRows}</div></div>`;
+    });
+    html+=`<div class="srcmacro ${cls}"><div class="srchead" onclick="toggleSrcMacro(${mi})">
+        <span class="scchev" id="scchev_${mi}">▾</span><span class="scname">${esc(g)}</span>
+        <span class="scbar"><span class="scfill" style="width:${Math.round(mt/max*100)}%"></span></span>
+        <span class="sccount">${fmt(mt)}</span></div>
+      <div class="srcbody open" id="scbody_${mi}">
+        <div class="legend" style="margin:0 0 8px 4px">${desc} · ${pctOf(mt,grand)}% заполненных</div>${leaves}</div></div>`;
+  });
+  el.innerHTML=html;
+}
+function toggleSrcMacro(i){const b=document.getElementById('scbody_'+i);const c=document.getElementById('scchev_'+i);
+  const open=b.classList.toggle('open');c.textContent=open?'▾':'▸';}
+function toggleSrcLeaf(id){const b=document.getElementById('slbody_'+id);const c=document.getElementById('slchev_'+id);
+  const open=b.classList.toggle('open');c.textContent=open?'▾':'▸';}
+
+// ── 8. воронка ──
+const SGF_CLS={'Платный':'sgf-paid','Органика':'sgf-org','Партнёры':'sgf-part','Прочее':'sgf-oth'};
+function buildSrcGroupToggle(){
+  const el=document.getElementById('funnelSubSrc');
+  el.innerHTML=`<span class="pill${srcGroup==='all'?' on':''}" onclick="setSrcGroup('all')">Все источники</span>`+
+    E.SRC_GROUPS.map(g=>`<span class="pill${srcGroup===g?' on':''}" onclick="setSrcGroup('${g}')">${g}</span>`).join('');
+}
+function setDataset(ds){dataset=ds;
+  document.getElementById('ds_all').classList.toggle('on',ds==='all');
+  document.getElementById('ds_src').classList.toggle('on',ds==='src');
+  document.getElementById('funnelSubAll').style.display=(ds==='all')?'flex':'none';
+  document.getElementById('funnelSubSrc').style.display=(ds==='src')?'flex':'none';
+  document.getElementById('funnelLeg').style.display=(ds==='all'&&funnelMode==='all')?'flex':'none';
+  buildFunnel();}
+function setSrcGroup(g){srcGroup=g;buildSrcGroupToggle();buildFunnel();}
+function setFunnel(mode){funnelMode=mode;
+  ['all','new','rep'].forEach(x=>document.getElementById('fm_'+x).classList.toggle('on',x===mode));
+  document.getElementById('funnelLeg').style.display=(dataset==='all'&&mode==='all')?'flex':'none';
+  buildFunnel();}
+function buildChanFilter(){
+  const el=document.getElementById('chanFilter');
+  const allOn=CHANNELS.every(c=>chanSel.has(c));
+  el.innerHTML=`<span class="clab">каналы:</span><span class="chip allbtn ${allOn?'on':''}" onclick="chanAll()">Все</span>`+
+    CHANNELS.map(c=>`<span class="chip ${chanSel.has(c)?'on':''}" onclick="chanToggle('${c}')">${esc(chn(c))}</span>`).join('');
+}
+function chanToggle(c){
+  if(chanSel.has(c))chanSel.delete(c);else chanSel.add(c);
+  if(chanSel.size===0)chanSel=new Set(CHANNELS);
+  buildFunnel();}
+function chanAll(){chanSel=new Set(CHANNELS);buildFunnel();}
+function chSum(chNR,which){let s=0;for(const c in chNR){if(!chOn(c))continue;const p=chNR[c];
+  if(which==='new')s+=p[0];else if(which==='rep')s+=p[1];else s+=p[0]+p[1];}return s;}
+function fval(st){
+  const allCh=CHANNELS.every(c=>chanSel.has(c));
+  if(allCh){if(funnelMode==='new')return st.nw;if(funnelMode==='rep')return st.rp;return st.total;}
+  return chSum(st.chNR||{},funnelMode==='new'?'new':funnelMode==='rep'?'rep':'all');}
+function srcGrpVal(st,g){const tr=st.tree[g];if(!tr)return 0;let s=0;
+  for(const lf in tr){const ch=tr[lf];for(const c in ch)if(chOn(c))s+=ch[c];}return s;}
+function srcStepVal(st){
+  const allCh=CHANNELS.every(c=>chanSel.has(c));
+  if(allCh){if(srcGroup==='all')return st.total;return st.grp[srcGroup]||0;}
+  if(srcGroup==='all')return E.SRC_GROUPS.reduce((a,g)=>a+srcGrpVal(st,g),0);
+  return srcGrpVal(st,srcGroup);}
+function buildFunnel(){
+  if(dataset==='src')return buildFunnelSrc();
+  buildChanFilter();
+  const C=calc(curKey);const F=C.fun.steps;
+  const base=fval(F[0])||1;
+  const el=document.getElementById('funnel');el.innerHTML='';
+  const linear=F.filter(s=>['zayavka','wait','ret_ign'].includes(s.key));
+  const branchA=F.find(s=>s.key==='off_res'),branchB=F.find(s=>s.key==='pay'),won=F.find(s=>s.key==='won');
+  function stepNode(st,extraCls){
+    const v=fval(st);const pct=Math.round(v/base*100);
+    let inner;
+    if(funnelMode==='all'){
+      const allCh=CHANNELS.every(c=>chanSel.has(c));
+      const nw=allCh?st.nw:chSum(st.chNR||{},'new'),rp=allCh?st.rp:chSum(st.chNR||{},'rep');
+      inner=`<span class="ffill nw" style="width:${nw/base*100}%"></span><span class="ffill rt" style="width:${rp/base*100}%"></span>`;
+    }else{
+      inner=`<span class="ffill ${funnelMode==='rep'?'rt':'nw'}" style="width:${Math.max(v/base*100,2)}%"></span>`;}
+    return `<div class="fstep ${extraCls||''}" onclick="toggleFstep('${st.key}')">
+      <div class="ftop"><span class="ftitle">${st.title}</span>
+        <span class="fnums">${fmt(v)} <span class="fpct">${pct}%</span></span></div>
+      <div class="ftrack">${inner}</div>
+      <div class="fdet" id="fdet_${st.key}"></div></div>`;}
+  linear.forEach(st=>{el.insertAdjacentHTML('beforeend',stepNode(st));el.insertAdjacentHTML('beforeend','<div class="farrow">↓</div>');});
+  el.insertAdjacentHTML('beforeend',`<div class="fbranchlabel">два пути к продаже</div>
+    <div class="fbranches"><div id="branchA_holder"></div><div id="branchB_holder"></div></div><div class="farrow">↓</div>`);
+  document.getElementById('branchA_holder').innerHTML=stepNode(branchA,'bA');
+  document.getElementById('branchB_holder').innerHTML=stepNode(branchB,'bB');
+  el.insertAdjacentHTML('beforeend',stepNode(won,'fwon'));
+  const which=funnelMode==='new'?'new':funnelMode==='rep'?'rep':'all';
+  const ov=chSum(C.fun.offCohort.chNR,which);
+  document.getElementById('offside').innerHTML=
+    `<div class="sidehead">↳ побочная ветка · Передали в офлайн</div>
+     <div class="sideval">${fmt(ov)} <span style="font-size:11px;color:var(--dim)">сделок ушло в офлайн-дожим (потенциал, не финал воронки)</span></div>`;
+  const allCh=CHANNELS.every(c=>chanSel.has(c));
+  document.getElementById('funnelLegend').innerHTML=
+    'Этап засчитан, если сделка дошла до него или дальше. Происхождение нов/повт — по тому, как сделка вошла в воронку. Клик по этапу → разбивка по каналам.'+
+    (allCh?'':` <b style="color:var(--acc2)">Фильтр каналов активен: ${[...chanSel].map(c=>esc(chn(c))).join(', ')}.</b>`);
+}
+function buildFunnelSrc(){
+  buildChanFilter();buildSrcGroupToggle();
+  const C=calc(curKey);const SF=C.funSrc;
+  const el=document.getElementById('funnel');const offside=document.getElementById('offside');const leg=document.getElementById('funnelLegend');
+  if(!SF||SF.cohort===0){
+    el.innerHTML=`<div style="text-align:center;color:var(--dim);padding:30px 10px;font-size:13px">За этот период нет сделок с заполненным источником (поле введено в мае 2026).</div>`;
+    offside.innerHTML='';leg.innerHTML='';return;}
+  const F=SF.steps;const base=srcStepVal(F[0])||1;el.innerHTML='';
+  const linear=F.filter(s=>['zayavka','wait','ret_ign'].includes(s.key));
+  const branchA=F.find(s=>s.key==='off_res'),branchB=F.find(s=>s.key==='pay'),won=F.find(s=>s.key==='won');
+  function stepNode(st,extraCls){
+    const v=srcStepVal(st);const pct=Math.round(v/base*100);
+    let inner;
+    if(srcGroup==='all'){
+      inner=E.SRC_GROUPS.map(g=>{const gv=srcGrpVal(st,g)/base*100;
+        return gv>0?`<span class="ffill ${SGF_CLS[g]}" style="width:${gv}%"></span>`:'';}).join('');
+    }else{inner=`<span class="ffill ${SGF_CLS[srcGroup]}" style="width:${Math.max(v/base*100,2)}%"></span>`;}
+    return `<div class="fstep ${extraCls||''}" onclick="toggleFstep('${st.key}')">
+      <div class="ftop"><span class="ftitle">${st.title}</span>
+        <span class="fnums">${fmt(v)} <span class="fpct">${pct}%</span></span></div>
+      <div class="ftrack">${inner}</div>
+      <div class="fdet" id="fdet_${st.key}"></div></div>`;}
+  linear.forEach(st=>{el.insertAdjacentHTML('beforeend',stepNode(st));el.insertAdjacentHTML('beforeend','<div class="farrow">↓</div>');});
+  el.insertAdjacentHTML('beforeend',`<div class="fbranchlabel">два пути к продаже</div>
+    <div class="fbranches"><div id="branchA_holder"></div><div id="branchB_holder"></div></div><div class="farrow">↓</div>`);
+  document.getElementById('branchA_holder').innerHTML=stepNode(branchA,'bA');
+  document.getElementById('branchB_holder').innerHTML=stepNode(branchB,'bB');
+  el.insertAdjacentHTML('beforeend',stepNode(won,'fwon'));
+  offside.innerHTML='';
+  const tot=SF.cohort+SF.empty;
+  leg.innerHTML=`Подвыборка: ${fmt(SF.cohort)} сделок с заполненным источником (${pctOf(SF.cohort,tot)}% потока за период). Цвет = группа источника. Клик по этапу → группа → источник → канал.`;
+}
+function toggleFstep(key){
+  const el=document.getElementById('fdet_'+key);
+  if(el.classList.contains('open')){el.classList.remove('open');el.innerHTML='';return;}
+  document.querySelectorAll('.fdet').forEach(d=>{d.classList.remove('open');d.innerHTML='';});
+  const C=calc(curKey);
+  if(dataset==='src'){
+    const st=C.funSrc.steps.find(s=>s.key===key);
+    const groups=(srcGroup==='all')?E.SRC_GROUPS:[srcGroup];
+    let html='';
+    groups.filter(g=>st.tree[g]).forEach(g=>{
+      const leaves=Object.entries(st.tree[g]).map(([lf,ch])=>{
+        const fch={};for(const c in ch)if(chOn(c))fch[c]=ch[c];
+        return [lf,fch,Object.values(fch).reduce((a,b)=>a+b,0)];}).filter(x=>x[2]>0).sort((a,b)=>b[2]-a[2]);
+      const gt=leaves.reduce((a,b)=>a+b[2],0);if(!gt)return;
+      const leafHtml=leaves.map(([lf,ch,lt])=>{
+        const chs=CHANNELS.filter(c=>ch[c]);const cmax=Math.max(...chs.map(c=>ch[c]),1);
+        const chRows=chs.sort((a,b)=>ch[b]-ch[a]).map(c=>`<div class="row"><div class="nm" style="flex:0 0 130px">${esc(chn(c))}</div><div class="track"><div class="fill b" style="width:${Math.round(ch[c]/cmax*100)}%"></div></div><div class="val">${fmt(ch[c])}</div></div>`).join('');
+        return `<div style="margin:6px 0 4px"><div style="font-size:11.5px;color:var(--mut);margin-bottom:3px">${esc(lf)} · ${fmt(lt)}</div>${chRows}</div>`;}).join('');
+      html+=`<div class="h4" style="margin:10px 0 6px">${esc(g)} · ${fmt(gt)}</div>${leafHtml}`;});
+    el.innerHTML=html||'<div style="color:var(--dim);font-size:12px">—</div>';el.classList.add('open');return;}
+  const st=C.fun.steps.find(s=>s.key===key);
+  const chs=CHANNELS.filter(c=>st.chNR[c]&&chOn(c));
+  const rows=chs.map(c=>{const nw=st.chNR[c][0],rp=st.chNR[c][1];
+    const v=funnelMode==='new'?nw:funnelMode==='rep'?rp:nw+rp;return [c,v,nw,rp];})
+    .filter(r=>r[1]>0).sort((a,b)=>b[1]-a[1]);
+  const max=Math.max(...rows.map(r=>r[1]),1);
+  const body=rows.map(r=>{
+    const valtxt=funnelMode==='all'?`${fmt(r[2])} / ${fmt(r[3])}`:fmt(r[1]);
+    return `<div class="row"><div class="nm" style="flex:0 0 130px">${esc(chn(r[0]))}</div><div class="track"><div class="fill a" style="width:${Math.round(r[1]/max*100)}%"></div></div><div class="val">${valtxt}</div></div>`;
+  }).join('')||'<div style="color:var(--dim);font-size:12px">—</div>';
+  el.innerHTML=`<div class="h4" style="margin:10px 0 8px">${st.title} — по каналам${funnelMode==='all'?' (нов / повт)':''}</div>${body}`;
+  el.classList.add('open');
+}
+
+// ── 9. конверсия по каналам ──
+function buildConv(C){
+  const conv=C.conv;
+  const cell=(v,n,color)=>{const p=n?Math.round(v/n*1000)/10:0;
+    return `<div class="convcell"><span class="ctrack"><span class="cfill" style="width:${Math.min(p,100)}%;background:${color}"></span></span><span class="cval"><b>${fmt(v)}</b> · ${p}%</span></div>`;};
+  const rows=CHANNELS.map(c=>({c,r:conv.rows[c]})).filter(x=>x.r.n>0).sort((a,b)=>b.r.n-a.r.n);
+  let html=`<div class="convrow hd"><div>Канал</div><div class="cnum">Заявок</div><div>→ офлайн</div><div>→ оплата</div><div>→ продажа</div></div>`;
+  html+=rows.map(({c,r})=>
+    `<div class="convrow"><div style="display:flex;align-items:center;gap:7px"><i style="width:8px;height:8px;border-radius:2px;background:${CHCOL[c]};flex-shrink:0"></i>${esc(chn(c))}</div>
+     <div class="cnum">${fmt(r.n)}</div>${cell(r.off,r.n,'var(--warn)')}${cell(r.pay,r.n,'var(--acc2)')}${cell(r.won,r.n,'var(--good)')}</div>`).join('');
+  const t=conv.total;
+  html+=`<div class="convrow tot"><div>Все каналы</div><div class="cnum">${fmt(t.n)}</div>${cell(t.off,t.n,'var(--warn)')}${cell(t.pay,t.n,'var(--acc2)')}${cell(t.won,t.n,'var(--good)')}</div>`;
+  document.getElementById('convTable').innerHTML=html;
+}
+
+// ── 10. молчуны ──
+function buildSil(C){
+  const s=C.sil;const el=document.getElementById('silBlock');
+  if(!s.entered){el.innerHTML='<div style="color:var(--dim);font-size:13px;padding:8px 0">За период в «Ожидание ответа» никто не уходил.</div>';return;}
+  const segs=[['Ожили сами',s.revived,'var(--good)','клиент написал — робот вернул в работу'],
+    ['Закрыл робот',s.closedRobot,'var(--bad)','7 дней молчания — автозакрытие'],
+    ['Закрыл менеджер',s.closedManager,'var(--warn)','вручную, раньше срока'],
+    ['Ещё ждут',s.waiting,'var(--acc2)','стоят в «Ожидании» сейчас']];
+  el.innerHTML=`<div style="font-size:13px">Ушло в ожидание за период: <b style="font-size:19px">${fmt(s.entered)}</b> сделок</div>
+    <div class="silband">${segs.filter(x=>x[1]>0).map(([l,v,c])=>`<div style="flex:${v};background:${c}" title="${l}: ${fmt(v)}"></div>`).join('')}</div>
+    <div class="silcards">${segs.map(([l,v,c,note])=>`<div class="silc"><div class="sv" style="color:${c}">${fmt(v)}</div><div class="sl">${l} · ${pctOf(v,s.entered)}%</div><div class="sp">${note}</div></div>`).join('')}</div>`;
+}
+
+// ── 11. потери ──
+function buildLoss(C){
+  const cl=C.cl;
+  document.getElementById('lossCols').innerHTML=
+    `<div class="losscard"><div class="lh"><b style="color:var(--bad)">${fmt(cl.entry.count)}</b><span>Отсев на входе</span></div>
+      <div class="ld">закрыто вручную прямо из очереди заявок (и с возвратных этапов) — показатель качества трафика</div>
+      ${reasonRows(cl.entry.reasons)}</div>
+     <div class="losscard"><div class="lh"><b style="color:var(--bad)">${fmt(cl.wait.count)}</b><span>Потери дожима</span></div>
+      <div class="ld">закрыто из «Ожидания ответа»: молчуны (робот, 7 дней) и ручные закрытия ожидающих</div>
+      ${reasonRows(cl.wait.reasons)}</div>`;
+  document.getElementById('lossNote').innerHTML=
+    `Всего закрытий за период: <b style="color:var(--ink)">${fmt(cl.total)}</b> · из них автоигнор робота: ${fmt(cl.auto)}`+
+    (cl.other.count?` · из рабочих этапов (счёт, офлайн и др.): ${fmt(cl.other.count)}`:'')+
+    (cl.frozenSkipped?` · не учтено ${fmt(cl.frozenSkipped)} закрытий стартового долга (сделки, стоявшие в «Закрыто» до начала периода)`:'')+'.';
+}
+
+// ── 12. динамика ──
+function buildSnap(){
+  // «Начало» = серия первого дня аналитики (01.03): мартовская чистка робота уже
+  // растворена в этом остатке, цифры сходятся со спарклайнами ниже
+  const ser=DYN.series,last=DYN.dates.length-1;
+  const va=s=>(ser[s]&&ser[s][0])||0, vb=s=>(ser[s]&&ser[s][last])||0;
+  const head=`<div class="snaprow hd"><div>Этап</div><div class="d">01.03</div><div class="d">Сегодня</div><div class="d">△</div></div>`;
+  const col=E.DYN_STAGES.filter(s=>va(s)+vb(s)>0).map(s=>{const a=va(s),b=vb(s),dl=b-a;
+    const cls=dl>0?'up':dl<0?'down':'';
+    return `<div class="snaprow"><div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${SN[s]}</div><div class="d">${fmt(a)}</div><div class="d">${fmt(b)}</div><div class="d ${cls}">${dl>0?'+':''}${fmt(dl)}</div></div>`;}).join('');
+  document.getElementById('snapCols').innerHTML=`<div>${head}${col}</div>
+    <div style="font-size:12px;color:var(--mut);align-self:start;padding-top:4px;line-height:1.7">«01.03» — остаток на конец первого дня аналитики. В «Закрыто» там уже сидит разбор старого долга: ~1000 молчунов декабря–февраля, которых робот разом закрыл при включении автоигнора 01.03. Это не потери марта — в блоке «Потери» их нет.<br><br>«Ожидание ответа»: ${fmt(va(E.ST.WAITING))} → ${fmt(vb(E.ST.WAITING))} · «Передали в оффлайн»: ${fmt(va(E.ST.TO_OFFLINE))} → ${fmt(vb(E.ST.TO_OFFLINE))}.</div>`;
+}
+function setDyn(mode){dynMode=mode;
+  document.getElementById('dt_a').classList.toggle('on',mode==='a');
+  document.getElementById('dt_b').classList.toggle('on',mode==='b');
+  document.getElementById('dynA').style.display=mode==='a'?'flex':'none';
+  document.getElementById('dynB').style.display=mode==='b'?'grid':'none';updateDyn();}
+const slider=document.getElementById('dateSlider');
+slider.max=DYN.dates.length-1;slider.value=DYN.dates.length-1;
+slider.oninput=updateDyn;
+function updateDyn(){
+  const i=+slider.value;const dts=DYN.dates,ser=DYN.series,stages=E.DYN_STAGES;
+  document.getElementById('curDate').textContent=dts[i]+'.2026';
+  if(dynMode==='b'){const gB=document.getElementById('dynB');gB.innerHTML='';
+    stages.forEach(s=>{const arr=ser[s];const max=Math.max(...arr,1);const w=200,h=34;const step=w/(arr.length-1);
+      const pts=arr.map((v,k)=>`${(k*step).toFixed(1)},${(h-v/max*h).toFixed(1)}`).join(' ');const cx=(i*step).toFixed(1);
+      const sp=document.createElement('div');sp.className='spark';
+      sp.innerHTML=`<div class="st">${SN[s]}</div><div class="sv">${fmt(arr[i])}</div>
+        <svg width="100%" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" style="display:block">
+        <polyline points="${pts}" fill="none" stroke="#4a90d9" stroke-width="1.5"/>
+        <line x1="${cx}" y1="0" x2="${cx}" y2="${h}" stroke="#d9a441" stroke-width="1"/>
+        <circle cx="${cx}" cy="${(h-arr[i]/max*h).toFixed(1)}" r="2.4" fill="#d9a441"/></svg>`;gB.appendChild(sp);});}
+  if(dynMode==='a'){const gA=document.getElementById('dynA');const vals=stages.map(s=>ser[s][i]);const max=Math.max(...vals,1);
+    gA.innerHTML=stages.map((s,k)=>{const v=vals[k];
+      return `<div class="b"><div class="bv">${fmt(v)}</div><div class="bb" style="height:${Math.round(v/max*130)}px"></div><div class="bn">${SN[s].slice(0,16)}</div></div>`;}).join('');}
+}
+
+// ── рендер ──
+function render(){
+  PER.forEach(p=>document.getElementById('per_'+p.key).classList.toggle('on',p.key===curKey));
+  const p=perByKey[curKey];const C=calc(curKey);
+  document.getElementById('subline').innerHTML=
+    `Слепок CRM: <b style="color:var(--ink)">${dtStr(E.generated)}</b> (Алматы) · сделок в воронке: ${fmt(E.leadsCount)} · период: <b style="color:var(--ink)">${esc(p.label)}</b><span class="ionly"> · клик по плиткам и этапам — детали</span>`;
+  buildSummary(C,p);buildKpi(C);buildDrillObr(C);buildDrillOff(C);buildDrillWon(C);
+  buildFlow(C);buildSources(C);buildFunnel();buildConv(C);buildSil(C);buildLoss(C);
+  document.getElementById('foot').innerHTML=
+    `<b>Методология.</b> Источник истины — события CRM (переходы между этапами); границы дней и периодов — Алматы (UTC+5). `+
+    `Сделки с причиной «Тест» исключены везде. Блогерские этапы не показываются как шаги воронки, но сделки из счётчиков не выбрасываются. `+
+    `Закрытия учитывают правило «стартового долга»: ~1000 сделок, зависших с декабря–февраля и разом закрытых роботом 01.03 при включении автоигнора, отнесены к остатку начала, а не к потерям марта. `+
+    `Повторная сделка = создана с тегом «вернулся с закрытых/реализовано» (создаёт робот, когда клиент пишет после финала); возвраты с игнора/оффлайна — оживление той же сделки по событию. `+
+    `Этапы «Новая заявка» менеджеры разбирают пакетно к концу дня — скорость ответа по этапам не измерима. Остаток на начало учитывает историю с 18.12.2025.`;
+}
+buildNow();buildSnap();render();setDyn('b');
+window.addEventListener('resize',()=>{clearTimeout(window.__frt);window.__frt=setTimeout(()=>buildFlow(calc(curKey)),150);});
+</script>
+</body>
+</html>

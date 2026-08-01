@@ -1,0 +1,880 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>НКТ — Национальный каталог товаров. Как работает и наши варианты</title>
+<style>
+  :root{
+    --navy:#0f2c4d; --navy2:#173f6b; --navy3:#22507f;
+    --accent:#f59e0b; --accent-d:#b45309; --amber-bg:#fef3c7;
+    --red:#dc2626; --red-bg:#fee2e2; --green:#16a34a; --green-bg:#dcfce7;
+    --ink:#1e293b; --muted:#64748b; --line:#e2e8f0;
+    --bg:#eef2f7; --card:#ffffff;
+    --shadow:0 10px 30px rgba(15,44,77,.12);
+    --shadow-sm:0 4px 14px rgba(15,44,77,.10);
+  }
+  *{box-sizing:border-box; margin:0; padding:0}
+  html,body{height:100%}
+  body{
+    font-family:"Segoe UI",-apple-system,BlinkMacSystemFont,Roboto,Arial,sans-serif;
+    background:var(--bg); color:var(--ink);
+    overflow:hidden; -webkit-font-smoothing:antialiased;
+  }
+  .mono{font-family:"Consolas","SF Mono","Cascadia Code",ui-monospace,monospace}
+
+  /* ---------- Прогресс-бар ---------- */
+  #progress{position:fixed; top:0; left:0; height:4px; background:var(--accent);
+    width:0; z-index:60; transition:width .35s ease}
+
+  /* ---------- Сцена ---------- */
+  #stage{position:relative; height:100vh; width:100vw}
+  .slide{position:absolute; inset:0; display:flex; flex-direction:column;
+    padding:34px 60px 86px; opacity:0; visibility:hidden;
+    transform:translateY(14px); transition:opacity .4s ease, transform .4s ease;
+    overflow-y:auto;}
+  .slide.active{opacity:1; visibility:visible; transform:none}
+
+  /* ---------- Шапка слайда ---------- */
+  .head{display:flex; align-items:flex-start; gap:18px; margin-bottom:16px; flex-shrink:0}
+  .num{flex-shrink:0; width:54px; height:54px; border-radius:14px;
+    background:var(--navy); color:#fff; font-weight:700; font-size:22px;
+    display:flex; align-items:center; justify-content:center; box-shadow:var(--shadow-sm)}
+  .head h2{font-size:30px; line-height:1.15; color:var(--navy); font-weight:750}
+  .head .sub{font-size:16px; color:var(--muted); margin-top:5px; font-weight:500}
+
+  .body{flex:1; min-height:0}
+
+  /* ---------- Базовые блоки ---------- */
+  .card{background:var(--card); border:1px solid var(--line); border-radius:16px;
+    box-shadow:var(--shadow-sm); padding:22px}
+  .grid{display:grid; gap:20px}
+  .g2{grid-template-columns:1fr 1fr}
+  .g3{grid-template-columns:repeat(3,1fr)}
+  .g4{grid-template-columns:repeat(4,1fr)}
+  .center{align-items:center}
+
+  .shot{display:block; width:100%; border:1px solid var(--line); border-radius:10px;
+    box-shadow:var(--shadow-sm); background:#fff}
+  .cap{font-size:13px; color:var(--muted); margin-top:8px; text-align:center}
+
+  p.lead{font-size:18px; line-height:1.55; color:#334155}
+  ul.points{list-style:none; display:flex; flex-direction:column; gap:12px; margin-top:4px}
+  ul.points li{position:relative; padding-left:30px; font-size:16.5px; line-height:1.5; color:#334155}
+  ul.points li::before{content:""; position:absolute; left:6px; top:9px; width:9px; height:9px;
+    border-radius:50%; background:var(--accent)}
+  ul.points li b{color:var(--navy)}
+
+  .tag{display:inline-flex; align-items:center; gap:6px; font-size:13px; font-weight:700;
+    padding:4px 11px; border-radius:999px; letter-spacing:.2px}
+  .tag.red{background:var(--red-bg); color:#991b1b}
+  .tag.amber{background:var(--amber-bg); color:var(--accent-d)}
+  .tag.green{background:var(--green-bg); color:#166534}
+  .tag.navy{background:#e2ebf5; color:var(--navy)}
+
+  .hl{background:#fff3bf; border-radius:4px; padding:0 4px; font-weight:700; color:#92400e}
+  .codepill{display:inline-block; font-weight:700; padding:2px 8px; border-radius:6px}
+  .codepill.ntin{background:#e0e7ff; color:#3730a3}
+  .codepill.gtin{background:#f1f5f9; color:#334155; border:1px solid var(--line)}
+  .codepill.xtin{background:#ffedd5; color:#9a3412}
+
+  /* баннер-вывод */
+  .banner{border-radius:14px; padding:18px 22px; font-size:17px; line-height:1.5; font-weight:600}
+  .banner.red{background:var(--red-bg); color:#991b1b; border:1px solid #fecaca}
+  .banner.amber{background:var(--amber-bg); color:#92400e; border:1px solid #fde68a}
+  .banner.navy{background:#e9f0f8; color:var(--navy); border:1px solid #c7d8ec}
+  .banner .em{font-size:22px; margin-right:8px}
+
+  /* ---------- Чек-факсимиле ---------- */
+  .receipt{width:250px; background:#fff; border:1px solid #d8d8d8; box-shadow:var(--shadow);
+    padding:14px 14px 16px; font-size:11.5px; line-height:1.45; color:#222;
+    position:relative; border-radius:3px}
+  .receipt::before,.receipt::after{content:""; position:absolute; left:0; right:0; height:8px;
+    background-image:linear-gradient(45deg,transparent 50%,#fff 50%),linear-gradient(-45deg,transparent 50%,#fff 50%);
+    background-size:10px 10px; background-repeat:repeat-x}
+  .receipt::before{top:-8px; filter:drop-shadow(0 -1px 0 #d8d8d8)}
+  .receipt::after{bottom:-8px; transform:scaleY(-1); filter:drop-shadow(0 -1px 0 #d8d8d8)}
+  .receipt .ctr{text-align:center}
+  .receipt .row{display:flex; justify-content:space-between}
+  .receipt hr{border:none; border-top:1px dashed #999; margin:7px 0}
+  .receipt .qr{width:64px;height:64px;margin:7px auto 4px;
+    background:
+      repeating-linear-gradient(0deg,#222 0 3px,transparent 3px 6px),
+      repeating-linear-gradient(90deg,#222 0 3px,transparent 3px 6px);
+    opacity:.85; border:4px solid #222}
+  .ntin-line{background:#e0e7ff; color:#3730a3; font-weight:700; border-radius:3px; padding:0 3px}
+  .no-ntin{display:inline-block; background:var(--red-bg); color:#991b1b; font-weight:700;
+    border-radius:4px; padding:1px 7px; font-size:11.5px}
+
+  /* ---------- Слайд-обложка ---------- */
+  #cover{background:linear-gradient(135deg,var(--navy) 0%,var(--navy2) 55%,var(--navy3) 100%);
+    color:#fff; align-items:flex-start; justify-content:center; padding:64px 80px}
+  #cover .kicker{display:inline-flex; align-items:center; gap:10px; font-size:14px; font-weight:600;
+    letter-spacing:.6px; text-transform:uppercase; color:#bcd3ee; margin-bottom:26px}
+  #cover .logo{width:30px;height:30px;border-radius:8px;background:var(--accent);
+    display:flex;align-items:center;justify-content:center;font-size:18px}
+  #cover h1{font-size:50px; line-height:1.1; font-weight:800; max-width:17ch; letter-spacing:-.5px}
+  #cover .tagline{font-size:20px; color:#d7e4f3; margin-top:24px; max-width:60ch; line-height:1.5; font-weight:400}
+  #cover .meta{margin-top:48px; font-size:15px; color:#9fbcdc}
+  #cover .chips{display:flex; gap:12px; margin-top:34px; flex-wrap:wrap}
+  #cover .chip{background:rgba(255,255,255,.10); border:1px solid rgba(255,255,255,.22);
+    padding:9px 16px; border-radius:999px; font-size:14.5px; font-weight:600}
+
+  /* ---------- Коды на слайде 1 ---------- */
+  .codecard{border-radius:14px; padding:18px; border:1px solid var(--line); background:#fff}
+  .codecard .ct{font-size:22px; font-weight:800; margin-bottom:4px}
+  .codecard .cs{font-size:13.5px; color:var(--muted); margin-bottom:12px; min-height:34px}
+  .codecard .cd{font-size:14.5px; line-height:1.45; color:#334155}
+  .codecard.n{border-top:4px solid #6366f1}
+  .codecard.g{border-top:4px solid #64748b}
+  .codecard.x{border-top:4px solid var(--accent)}
+  .codecard .ct.n{color:#4338ca} .codecard .ct.g{color:#475569} .codecard .ct.x{color:var(--accent-d)}
+
+  /* ---------- Развилка ---------- */
+  .path{border-radius:16px; padding:18px 18px 20px; background:#fff; border:1px solid var(--line);
+    display:flex; flex-direction:column; gap:10px; box-shadow:var(--shadow-sm); position:relative}
+  .path .lvl{font-size:12px; font-weight:700; letter-spacing:.4px; text-transform:uppercase; color:var(--muted)}
+  .path h3{font-size:19px; color:var(--navy)}
+  .path .desc{font-size:14px; line-height:1.45; color:#475569; flex:1}
+  .path .light{display:flex; gap:6px; margin-top:4px}
+  .dot{width:13px;height:13px;border-radius:50%;background:#e2e8f0}
+  .dot.on.r{background:var(--red)} .dot.on.y{background:var(--accent)} .dot.on.g{background:var(--green)}
+  .path .foot{font-size:12.5px; color:var(--muted)}
+  .path.cur{outline:2px solid var(--red); outline-offset:0}
+  .path.goal{outline:2px solid var(--green); outline-offset:0}
+
+  .metarow{display:flex; gap:8px; flex-wrap:wrap; margin-top:6px}
+  .meta-b{font-size:12px; font-weight:700; padding:3px 9px; border-radius:8px; background:#f1f5f9; color:#475569}
+
+  /* плюсы-минусы */
+  .pm{display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-top:8px}
+  .pm .col{border-radius:12px; padding:14px 16px}
+  .pm .pro{background:var(--green-bg); border:1px solid #bbf7d0}
+  .pm .con{background:var(--red-bg); border:1px solid #fecaca}
+  .pm h4{font-size:14px; margin-bottom:8px; display:flex; align-items:center; gap:6px}
+  .pm .pro h4{color:#166534} .pm .con h4{color:#991b1b}
+  .pm ul{list-style:none; display:flex; flex-direction:column; gap:6px}
+  .pm li{font-size:14px; line-height:1.4; padding-left:18px; position:relative; color:#334155}
+  .pm .pro li::before{content:"+"; position:absolute; left:2px; color:#16a34a; font-weight:800}
+  .pm .con li::before{content:"–"; position:absolute; left:3px; color:#dc2626; font-weight:800}
+
+  .bigarrow{display:flex; align-items:center; justify-content:center; font-size:40px; color:var(--accent)}
+
+  /* ---------- Навигация ---------- */
+  .nav{position:fixed; bottom:0; left:0; right:0; height:54px; z-index:50;
+    display:flex; align-items:center; justify-content:center; gap:22px;
+    background:linear-gradient(0deg,rgba(238,242,247,.96),rgba(238,242,247,.0))}
+  .dots{display:flex; gap:9px; align-items:center}
+  .pdot{width:9px;height:9px;border-radius:50%;background:#cbd5e1;cursor:pointer;transition:all .2s}
+  .pdot:hover{transform:scale(1.25)}
+  .pdot.active{background:var(--navy); width:24px; border-radius:5px}
+  .counter{font-size:13px; font-weight:700; color:var(--muted); min-width:58px; text-align:center}
+  .arrow{position:fixed; top:50%; transform:translateY(-50%); z-index:55;
+    width:46px;height:46px;border-radius:50%; border:none; cursor:pointer;
+    background:#fff; box-shadow:var(--shadow); color:var(--navy); font-size:22px;
+    display:flex;align-items:center;justify-content:center; transition:all .2s}
+  .arrow:hover{background:var(--navy); color:#fff}
+  .arrow:disabled{opacity:.3; cursor:default; pointer-events:none}
+  #prev{left:22px} #next{right:22px}
+  .hint{position:fixed; bottom:16px; right:22px; font-size:12px; color:#94a3b8; z-index:50}
+
+  /* мелкие утилиты */
+  .src{font-size:12px;color:#94a3b8;margin-top:auto}
+  .flex{display:flex} .col{flex-direction:column} .gap{gap:16px}
+  .strong{color:var(--navy); font-weight:700}
+  @media (max-width:1100px){
+    .slide{padding:34px 34px 64px}
+    #cover h1{font-size:38px}
+    .head h2{font-size:24px}
+  }
+</style>
+</head>
+<body>
+<div id="progress"></div>
+
+<div id="stage">
+
+  <!-- ============ ОБЛОЖКА ============ -->
+  <section class="slide" id="cover">
+    <div>
+      <div class="kicker"><span class="logo">🏷️</span> Национальный каталог товаров · НКТ</div>
+      <h1>НКТ: как это работает и какие у нас варианты</h1>
+      <div class="tagline">Что такое национальный каталог, как наши товары уже попадают в него через 1С и Webkassa, какой в этом скрытый риск — и какие пути есть дальше.</div>
+      <div class="chips">
+        <div class="chip">Розничная сеть одежды</div>
+        <div class="chip">1С + Webkassa</div>
+        <div class="chip">~250 базовых категорий</div>
+      </div>
+      <div class="meta">Внутренняя презентация · июнь 2026</div>
+    </div>
+  </section>
+
+  <!-- ============ СЛАЙД 1 — Что такое НКТ ============ -->
+  <section class="slide" id="s1">
+    <div class="head">
+      <div class="num">01</div>
+      <div><h2>Что такое НКТ и зачем он государству</h2>
+        <div class="sub">Национальный каталог товаров — единый госсправочник «цифровых паспортов» всех товаров РК</div></div>
+    </div>
+    <div class="body">
+      <div class="grid g2" style="grid-template-columns:1.05fr .95fr; align-items:stretch">
+        <div class="flex col gap">
+          <div class="card">
+            <p class="lead">НКТ (<b>nationalcatalog.kz</b>) — это единая база, где у каждого товара есть карточка: наименование, производитель, страна, категория. Государство строит на ней <b>прослеживаемость</b>: что и откуда продаётся в стране.</p>
+          </div>
+          <div class="grid g3" style="gap:14px">
+            <div class="codecard n">
+              <div class="ct n">NTIN</div>
+              <div class="cs">Национальный код товара</div>
+              <div class="cd"><b>Бесплатный.</b> Обязателен для чеков, ЭСФ и Kaspi внутри РК.</div>
+            </div>
+            <div class="codecard g">
+              <div class="ct g">GTIN</div>
+              <div class="cs">Международный код GS1</div>
+              <div class="cd"><b>Платный.</b> Нужен для экспорта и маркетплейсов. Это «настоящий» заводской штрихкод.</div>
+            </div>
+            <div class="codecard x">
+              <div class="ct x">XTIN</div>
+              <div class="cs">Временный код</div>
+              <div class="cd">Выдаётся на ~месяц, пока товар не получит постоянный код. Затем <b>протухает.</b></div>
+            </div>
+          </div>
+          <div class="banner navy"><span class="em">🔎</span> Простыми словами: <b>GTIN</b> — паспорт для всего мира, <b>NTIN</b> — паспорт для Казахстана, <b>XTIN</b> — временная справка, пока паспорт оформляется.</div>
+        </div>
+        <div class="flex col">
+          <div class="card" style="flex:1; display:flex; flex-direction:column">
+            <img class="shot" src="assets/screens/shelf-eggs.jpg" alt="Штрихкод на товаре с полки" style="flex:1; object-fit:cover; max-height:360px">
+            <div class="cap">Пример «честного» товара с полки. Производитель — ТОО «Казгер-Кұс», на упаковке штрихкод <b class="mono">4&nbsp;870201&nbsp;400284</b>. Префикс <b>487</b> = Казахстан (GS1): у товара есть реальный производитель и настоящий код в каталоге.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ СЛАЙД 2 — Учёт в 1С ============ -->
+  <section class="slide" id="s2">
+    <div class="head">
+      <div class="num">02</div>
+      <div><h2>Как устроен наш учёт в 1С</h2>
+        <div class="sub">На каждую модель и каждый размер — своя товарная единица со своим штрихкодом</div></div>
+    </div>
+    <div class="body">
+      <div class="grid g2 center">
+        <div class="flex col gap">
+          <div class="card"><img class="shot" src="assets/screens/1c-card-bally.png" alt="Карточка номенклатуры в 1С" style="max-height:290px;object-fit:contain;object-position:top">
+            <div class="cap">Карточка модели в 1С (бренд BALLY, страна происхождения — Италия). Импортная позиция.</div></div>
+        </div>
+        <div class="flex col gap">
+          <div class="card"><img class="shot" src="assets/screens/1c-barcodes-bally.png" alt="Штрихкоды номенклатуры в 1С" style="max-height:290px;object-fit:contain;object-position:top">
+            <div class="cap">Вкладка «Штрихкоды»: на каждый размер (39 / 41 / 41,5 / 44) сгенерирован <b>свой EAN-13</b> вида <span class="mono">2200000…</span></div></div>
+        </div>
+      </div>
+      <div class="grid g2" style="margin-top:18px">
+        <ul class="points">
+          <li>Штрихкоды <b>самописные</b>, для внутреннего учёта. Префикс <b class="mono">22</b> — это технический «внутренний» диапазон, <b>не GS1</b>: заводских штрихкодов у товара нет.</li>
+          <li>Колонки <b>«Код НКТ»</b> и <b>«Наименование НКТ»</b> в 1С есть, но <b>не заполнены</b> — поля под каталог готовы, но пустуют.</li>
+        </ul>
+        <div class="banner amber"><span class="em">➡️</span> Главное: наш внутренний штрихкод <span class="mono">2200000…</span> государство принимает <b>как GTIN</b> — будто это настоящий международный код товара.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ СЛАЙД 3 — Webkassa / В0 ============ -->
+  <section class="slide" id="s3">
+    <div class="head">
+      <div class="num">03</div>
+      <div><h2>Webkassa и фискализация «как есть» <span class="tag red" style="vertical-align:middle">Вариант 0</span></h2>
+        <div class="sub">Чеки пробиваются, NTIN присваивается «по-тихому» — но только пока</div></div>
+    </div>
+    <div class="body">
+      <div class="grid" style="grid-template-columns:1.25fr 1fr 1fr; gap:18px; align-items:stretch">
+        <div class="card flex col">
+          <img class="shot" src="assets/screens/webnct-list.png" alt="Раздел WebNKT в Webkassa" style="max-height:215px;object-fit:contain;object-position:top">
+          <div class="cap">В Webkassa появился раздел <b>WebNKT</b>: 1003 наших товара. У всех GTIN вида <span class="mono">2200000…</span> (наши внутренние), система привязала к ним <span class="codepill ntin">NTIN&nbsp;0200…</span> или временный <span class="codepill xtin">XTIN&nbsp;0040…</span></div>
+          <div style="margin-top:12px; font-size:14px; color:#475569; line-height:1.5">
+            <b>Как это работает:</b> РМК в 1С связан с Webkassa. При продаже данные «по-тихому» уходят в кассу → в ОФД и НКТ. NTIN подставляется автоматически.
+          </div>
+        </div>
+
+        <!-- чек через РМК -->
+        <div class="flex col" style="align-items:center; gap:10px">
+          <div class="tag green">Через РМК (1С) — NTIN есть ✅</div>
+          <div class="receipt mono">
+            <div class="ctr">ИП Ахметова ШМ<br>Касса №1 · Смена 866</div>
+            <hr>
+            <div>1. Трикотаж<br><span class="ntin-line">NTIN:0200351530519</span><br>1 шт × 109 000,00</div>
+            <div style="color:#777">2. Трикотаж · NTIN:0200351530519</div>
+            <div style="color:#777">…ещё 4 позиции «Трикотаж»</div>
+            <hr>
+            <div class="row"><b>ИТОГО:</b><b>402 500,00</b></div>
+            <hr>
+            <div class="ctr" style="font-size:11px">ФИСКАЛЬНЫЙ ЧЕК</div>
+            <div class="qr"></div>
+            <div class="ctr" style="font-size:11px">WEBKASSA.KZ</div>
+          </div>
+        </div>
+
+        <!-- чек напрямую -->
+        <div class="flex col" style="align-items:center; gap:10px">
+          <div class="tag red">Напрямую в Webkassa — NTIN нет ❌</div>
+          <div class="receipt mono">
+            <div class="ctr">ИП Ахметова ШМ<br>Касса №1 · Смена 866</div>
+            <hr>
+            <div>1. юбка лен<br><span class="no-ntin">кода NTIN нет</span><br>1 шт × 232 000,00</div>
+            <hr>
+            <div class="row"><b>ИТОГО:</b><b>232 000,00</b></div>
+            <hr>
+            <div class="ctr" style="font-size:11px">ФИСКАЛЬНЫЙ ЧЕК</div>
+            <div class="qr"></div>
+            <div class="ctr" style="font-size:11px">WEBKASSA.KZ</div>
+          </div>
+        </div>
+      </div>
+      <div class="banner red" style="margin-top:10px"><span class="em">⛔</span> С <b>1 июля 2026</b> чеки <b>без NTIN пробиваться не будут</b> — касса не даст продать товар без кода. «Тихая» продажа напрямую перестанет работать, и вопрос с НКТ придётся закрыть в любом случае.</div>
+    </div>
+  </section>
+
+  <!-- ============ СЛАЙД 4 — ВСКРЫТИЕ ============ -->
+  <section class="slide" id="s4">
+    <div class="head">
+      <div class="num">04</div>
+      <div><h2>Что на самом деле уходит в государство</h2>
+        <div class="sub">Один реальный чек на 402 500 ₸ — и что прошито в нём для налоговой</div></div>
+    </div>
+    <div class="body">
+      <div class="grid" style="grid-template-columns:1fr 70px 1fr; align-items:center; gap:8px">
+        <!-- что продали -->
+        <div class="card">
+          <div class="tag navy" style="margin-bottom:12px">Что продали (по нашему учёту в 1С)</div>
+          <table style="width:100%; border-collapse:collapse; font-size:13.5px">
+            <tbody>
+              <tr style="border-bottom:1px solid var(--line)"><td style="padding:5px 0"><b>ARCHIVIUM</b> · XL</td><td class="mono" style="color:#64748b;font-size:11.5px;padding-left:8px">26L-S55PO-NEU5-240</td><td class="mono" style="text-align:right">109 000</td></tr>
+              <tr style="border-bottom:1px solid var(--line)"><td style="padding:5px 0"><b>BOGGI</b> · L</td><td class="mono" style="color:#64748b;font-size:11.5px;padding-left:8px">25L-B025P063501</td><td class="mono" style="text-align:right">122 000</td></tr>
+              <tr style="border-bottom:1px solid var(--line)"><td style="padding:5px 0"><b>BOGGI</b> · L</td><td class="mono" style="color:#64748b;font-size:11.5px;padding-left:8px">26L-B026P044901</td><td class="mono" style="text-align:right">103 000</td></tr>
+              <tr style="border-bottom:1px solid var(--line)"><td style="padding:5px 0"><b>BOGGI</b> · L</td><td class="mono" style="color:#64748b;font-size:11.5px;padding-left:8px">26L-B026P034710</td><td class="mono" style="text-align:right">87 000</td></tr>
+              <tr style="border-bottom:1px solid var(--line)"><td style="padding:5px 0"><b>BOGGI</b> · L</td><td class="mono" style="color:#64748b;font-size:11.5px;padding-left:8px">26L-B026P036012</td><td class="mono" style="text-align:right">77 000</td></tr>
+              <tr><td style="padding:5px 0"><b>BOGGI</b> · L</td><td class="mono" style="color:#64748b;font-size:11.5px;padding-left:8px">26L-B026P036011</td><td class="mono" style="text-align:right">77 000</td></tr>
+            </tbody>
+          </table>
+          <div style="margin-top:10px; font-size:13.5px; color:#475569">6 разных <b>взрослых</b> вещей премиум-брендов, размеры <b>L / XL</b>, у каждой — свой внутренний артикул.</div>
+        </div>
+
+        <div class="bigarrow">→</div>
+
+        <!-- что в каталоге -->
+        <div class="card" style="border:2px solid var(--red)">
+          <div class="tag red" style="margin-bottom:12px">Карточка НКТ по коду из чека</div>
+          <div style="font-size:13px; color:var(--muted)">NTIN <span class="mono">0200351530519</span> → nationalcatalog.kz</div>
+          <div style="font-size:26px; font-weight:800; color:var(--navy); margin:10px 0 4px">Жакет X64290A</div>
+          <div style="font-size:16px; color:#334155">размер <b style="color:var(--red)">116</b>, тёмно-синий</div>
+          <div style="margin-top:14px; font-size:14px; line-height:1.5; color:#334155">
+            Категория: <b>Одежда → Детская одежда</b><br>
+            Размер 116 — это рост ребёнка ≈ <b>116 см</b>.
+          </div>
+        </div>
+      </div>
+      <div class="banner red" style="margin-top:12px"><span class="em">🚨</span> Взрослые мужские вещи L/XL за сотни тысяч тенге ушли в налоговую и НКТ под кодом <b>детского жакета 116 см</b>. Наш самодельный код случайно совпал с чужой реальной карточкой — и она же прошилась во все 6 позиций чека. <b>Наименование на чеке («Трикотаж») берётся из 1С, а код ведёт на совсем другой товар.</b></div>
+      <div class="src">Источник: фискальный чек №0000-008005 от 09.06.2026 (Магазин Есентай) и карточка nationalcatalog.kz/product/42510968</div>
+    </div>
+  </section>
+
+  <!-- ============ СЛАЙД 4b — ПЯТЬ КАСС НА ОДНОЙ БАЗЕ ============ -->
+  <section class="slide" id="s4b">
+    <div class="head">
+      <div class="num">05</div>
+      <div><h2>К 1С подключены 5 Webkassa</h2>
+        <div class="sub">Пять веб-касс разных юрлиц на одной базе 1С — и во все чеки уходят одни и те же данные</div></div>
+    </div>
+    <div class="body">
+      <div class="banner navy" style="margin-bottom:16px"><span class="em">👀</span> До сих пор мы смотрели на <b>одну кассу</b>. На деле к нашей базе 1С подключено <b>пять веб-касс</b> — пять разных <b>юридических лиц</b> (франшиз), и все они продают <b>один и тот же товар</b>.</div>
+
+      <!-- хаб: одна база 1С -->
+      <div style="display:flex; justify-content:center">
+        <div class="card" style="text-align:center; max-width:600px; border-top:4px solid var(--navy)">
+          <div style="font-size:28px; line-height:1">🗄️</div>
+          <div style="font-size:18px; font-weight:800; color:var(--navy); margin-top:4px">Одна база 1С</div>
+          <div style="font-size:14px; color:#475569; margin-top:4px">Один товар = один внутренний код <span class="mono">2200000…</span> → один <span class="codepill ntin">NTIN&nbsp;0200…519</span></div>
+        </div>
+      </div>
+      <div style="text-align:center; color:var(--muted); font-size:13px; font-weight:700; letter-spacing:.3px; margin:8px 0 12px">↓↓↓ одни и те же данные уходят во все пять касс ↓↓↓</div>
+
+      <!-- 5 касс разных юрлиц -->
+      <div class="grid" style="grid-template-columns:repeat(5,1fr); gap:12px">
+        <div class="card" style="padding:14px 10px; text-align:center">
+          <div class="tag navy" style="margin-bottom:8px">Юрлицо&nbsp;1</div>
+          <div style="font-size:12.5px; color:#64748b; margin-bottom:9px">Касса · Магазин 1</div>
+          <span style="display:inline-block; background:var(--red-bg); color:#991b1b; font-weight:700; border-radius:6px; padding:2px 8px; font-size:11.5px" class="mono">NTIN 0200…519</span>
+        </div>
+        <div class="card" style="padding:14px 10px; text-align:center">
+          <div class="tag navy" style="margin-bottom:8px">Юрлицо&nbsp;2</div>
+          <div style="font-size:12.5px; color:#64748b; margin-bottom:9px">Касса · Магазин 2</div>
+          <span style="display:inline-block; background:var(--red-bg); color:#991b1b; font-weight:700; border-radius:6px; padding:2px 8px; font-size:11.5px" class="mono">NTIN 0200…519</span>
+        </div>
+        <div class="card" style="padding:14px 10px; text-align:center">
+          <div class="tag navy" style="margin-bottom:8px">Юрлицо&nbsp;3</div>
+          <div style="font-size:12.5px; color:#64748b; margin-bottom:9px">Касса · Магазин 3</div>
+          <span style="display:inline-block; background:var(--red-bg); color:#991b1b; font-weight:700; border-radius:6px; padding:2px 8px; font-size:11.5px" class="mono">NTIN 0200…519</span>
+        </div>
+        <div class="card" style="padding:14px 10px; text-align:center">
+          <div class="tag navy" style="margin-bottom:8px">Юрлицо&nbsp;4</div>
+          <div style="font-size:12.5px; color:#64748b; margin-bottom:9px">Касса · Магазин 4</div>
+          <span style="display:inline-block; background:var(--red-bg); color:#991b1b; font-weight:700; border-radius:6px; padding:2px 8px; font-size:11.5px" class="mono">NTIN 0200…519</span>
+        </div>
+        <div class="card" style="padding:14px 10px; text-align:center">
+          <div class="tag navy" style="margin-bottom:8px">Юрлицо&nbsp;5</div>
+          <div style="font-size:12.5px; color:#64748b; margin-bottom:9px">Касса · Магазин 5</div>
+          <span style="display:inline-block; background:var(--red-bg); color:#991b1b; font-weight:700; border-radius:6px; padding:2px 8px; font-size:11.5px" class="mono">NTIN 0200…519</span>
+        </div>
+      </div>
+
+      <div class="banner red" style="margin-top:18px"><span class="em">🚨</span> Налоговая видит <b>одинаковые данные по пяти разным юрлицам из одной базы</b>. Формально это можно прочитать как признак <b>дробления бизнеса</b>.</div>
+    </div>
+  </section>
+
+  <!-- ============ СЛАЙД 5 — Развилка ============ -->
+  <section class="slide" id="s5">
+    <div class="head">
+      <div class="num">06</div>
+      <div><h2>Развилка: куда можем пойти</h2>
+        <div class="sub">От «как есть» к полному обелению. Чем правее — тем меньше риск, но больше работы</div></div>
+    </div>
+    <div class="body">
+      <div class="grid g4" style="align-items:stretch">
+        <div class="path cur">
+          <div class="lvl">Сейчас</div>
+          <h3>В0 · Как есть</h3>
+          <div class="light"><span class="dot on r"></span><span class="dot on r"></span><span class="dot on r"></span></div>
+          <div class="desc">Самодельный код уходит как GTIN. Может вести на чужой товар (детский жакет). До 1 июля.</div>
+          <div class="metarow"><span class="meta-b">Риск: высокий</span></div>
+        </div>
+        <div class="path">
+          <div class="lvl">Быстрый старт</div>
+          <h3>В1 · Чужие карточки</h3>
+          <div class="light"><span class="dot on y"></span><span class="dot on y"></span><span class="dot"></span></div>
+          <div class="desc">Цепляем готовые NTIN базовых товаров (~250) к своим SKU. Мост, не решение.</div>
+          <div class="metarow"><span class="meta-b">Риск: средний</span></div>
+        </div>
+        <div class="path goal">
+          <div class="lvl">Цель</div>
+          <h3>В2 · Свои карточки / СТМ</h3>
+          <div class="light"><span class="dot on g"></span><span class="dot on g"></span><span class="dot"></span></div>
+          <div class="desc">Заводим ~250 собственных карточек. Свой паспорт на товар. Целевое состояние.</div>
+          <div class="metarow"><span class="meta-b">Риск: низкий</span></div>
+        </div>
+        <div class="path">
+          <div class="lvl">Максимум</div>
+          <h3>В3 · Полное обеление</h3>
+          <div class="light"><span class="dot on g"></span><span class="dot on g"></span><span class="dot on g"></span></div>
+          <div class="desc">Импортёр или членство в GS1 (настоящие GTIN). Нужно для маркетплейсов и экспорта.</div>
+          <div class="metarow"><span class="meta-b">Риск: минимальный</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ СЛАЙД 6 — В1 ============ -->
+  <section class="slide" id="s6">
+    <div class="head">
+      <div class="num">07</div>
+      <div><h2>В1 · Быстрый старт на готовых карточках <span class="tag amber" style="vertical-align:middle">Мост</span></h2>
+        <div class="sub">Цепляем уже существующие в каталоге NTIN базовых товаров к своим SKU</div></div>
+    </div>
+    <div class="body">
+      <div class="grid g2 center">
+        <div class="flex col gap">
+          <ul class="points">
+            <li>В НКТ уже есть карточки базовых вещей («трикотаж», «брюки», «бельё»). <b>Подбираем подходящие NTIN</b> к нашим ~250 категориям.</li>
+            <li>В чек и ЭСФ уходит <b>осмысленный NTIN</b>, а не случайный чужой код. Закрывает требование <b>к срокам 2026</b>.</li>
+            <li>Делаем это <b>только там, где характеристики честно совпадают</b> (трикотаж = трикотаж), а не «детский жакет на мужское пальто».</li>
+          </ul>
+        </div>
+        <div class="flex col gap">
+          <div class="pm">
+            <div class="col pro">
+              <h4>✅ Плюсы</h4>
+              <ul>
+                <li>Чеки и ЭСФ корректны по форме</li>
+                <li>Не нужно проходить модерацию</li>
+              </ul>
+            </div>
+            <div class="col con">
+              <h4>⚠️ Минусы</h4>
+              <ul>
+                <li>Паспорт всё ещё чужой</li>
+                <li>Обобщённо, без бренда</li>
+                <li>Не решает маркировку (см. дальше)</li>
+              </ul>
+            </div>
+          </div>
+          <div class="banner amber"><span class="em">🌉</span> В1 — это <b>мост</b>: закрывает срочное требование, чтобы выиграть время на В2. Не финальное решение.</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ СЛАЙД 7 — В2 ============ -->
+  <section class="slide" id="s7">
+    <div class="head">
+      <div class="num">08</div>
+      <div><h2>В2 · Свои карточки / СТМ <span class="tag green" style="vertical-align:middle">Целевое состояние</span></h2>
+        <div class="sub">Заводим ~250 собственных карточек — свой паспорт на товар</div></div>
+    </div>
+    <div class="body">
+      <div class="grid g2 center">
+        <div class="flex col gap">
+          <ul class="points">
+            <li>Создаём <b>~250 собственных карточек</b> под наши базовые категории. Регистратор в НКТ — мы сами.</li>
+            <li>Карточке нужны: наименование, страна происхождения, производитель, категория (ОКТРУ). <b>Бренд указывать обязательно</b> — придётся вписать бренд: достоверный либо условный.</li>
+            <li>Код в чеке ведёт на <b>нашу собственную карточку</b> — форма и суть совпадают.</li>
+            <li><b>СТМ</b> (собственная торговая марка) — отдельный долгоиграющий проект: для быстрого старта сейчас не подходит, но это хороший задел на будущее под маркировку.</li>
+          </ul>
+        </div>
+        <div class="flex col gap">
+          <div class="pm">
+            <div class="col pro">
+              <h4>✅ Плюсы</h4>
+              <ul>
+                <li>Свой честный паспорт</li>
+                <li>Полный контроль карточек</li>
+                <li>База под маркировку и Kaspi</li>
+              </ul>
+            </div>
+            <div class="col con">
+              <h4>⚠️ Минусы</h4>
+              <ul>
+                <li>Модерация (≈3 раб. дня)</li>
+                <li>Нужно поддерживать данные</li>
+              </ul>
+            </div>
+          </div>
+          <div class="banner green"><span class="em">🎯</span> В2 — <b>правильная цель</b>. После В1 (моста) спокойно переводим ассортимент на свои карточки.</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ СЛАЙД 8 — В3 ============ -->
+  <section class="slide" id="s8">
+    <div class="head">
+      <div class="num">09</div>
+      <div><h2>В3 · Полное обеление <span class="tag navy" style="vertical-align:middle">Максимум</span></h2>
+        <div class="sub">Настоящие GTIN: импорт с декларированием или членство в GS1</div></div>
+    </div>
+    <div class="body">
+      <div class="grid g2 center">
+        <div class="flex col gap">
+          <ul class="points">
+            <li>Два пути к настоящим международным кодам: <b>стать импортёром</b> (декларировать товар на таможне) или <b>вступить в GS1</b> и получать собственные GTIN.</li>
+            <li>Это полное обеление товаропотока: прозрачная цепочка от производителя/импортёра до полки.</li>
+          </ul>
+        </div>
+        <div class="flex col gap">
+          <div class="pm">
+            <div class="col pro">
+              <h4>✅ Плюсы</h4>
+              <ul>
+                <li>Настоящие GTIN</li>
+                <li>Минимальный регуляторный риск</li>
+              </ul>
+            </div>
+            <div class="col con">
+              <h4>⚠️ Минусы</h4>
+              <ul>
+                <li>Самые высокие затраты</li>
+                <li>Декларирование / взносы GS1</li>
+                <li>Меняет модель закупа</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ СЛАЙД 9 — Data Matrix ============ -->
+  <section class="slide" id="s9">
+    <div class="head">
+      <div class="num">10</div>
+      <div><h2>Что впереди: обязательная маркировка одежды</h2>
+        <div class="sub">Data Matrix — отдельный серийный код на каждую единицу товара</div></div>
+    </div>
+    <div class="body">
+      <div class="grid g2 center">
+        <div class="flex col gap">
+          <div class="card">
+            <div class="tag red" style="margin-bottom:10px">С 1 декабря 2026</div>
+            <p class="lead">Для лёгкой промышленности (верхняя одежда, трикотаж, бельё) вводится <b>обязательная маркировка</b>: на каждую единицу — уникальный код <b>Data Matrix</b> через систему ИС МПТ.</p>
+          </div>
+          <ul class="points">
+            <li>Это <b>не штрихкод категории</b>, а серийный код <b>на каждую вещь</b> отдельно.</li>
+            <li>Чтобы заказывать коды, нужен <b>статус регистратора</b> — производитель или импортёр.</li>
+          </ul>
+        </div>
+        <div class="flex col gap">
+          <div class="banner red"><span class="em">⛔</span> Чужой NTIN (В1) здесь <b>уже не сработает</b>: маркировку нельзя заказать на чужую карточку. Нужен собственный статус в системе.</div>
+          <div class="banner green"><span class="em">➡️</span> Поэтому маркировка <b>толкает нас из В1 в В2 / В3</b>: свои карточки и статус регистратора становятся обязательными, а не желательными.</div>
+          <div class="card" style="font-size:14px; color:#475569; line-height:1.5">
+            <b>К этикетке тоже требования</b> (ТР ТС 017/2011): состав, уход, изготовитель/импортёр и адрес, знак EAC, декларация соответствия.
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ СЛАЙД 11 — ДОРОЖНАЯ КАРТА ============ -->
+  <section class="slide" id="s12">
+    <div class="head">
+      <div class="num">11</div>
+      <div><h2>Что нужно сделать: внедрить НКТ и ничего не сломать <span class="tag navy" style="vertical-align:middle">Дорожная карта</span></h2>
+        <div class="sub">Всё сходится в РМК у кассира: товар из 1С, скидки и клиенты из Mindbox → чек уходит в Webkassa. Рядом — автоматизация Kaspi. К этому механизму добавляется НКТ.</div></div>
+    </div>
+    <div class="body">
+      <!-- экосистема систем -->
+      <div class="grid" style="grid-template-columns:2fr 40px .5fr; align-items:center; gap:8px; margin-bottom:14px">
+        <div class="card" style="padding:16px">
+          <div class="tag green" style="margin-bottom:12px">Всё сходится в РМК у кассира — работает в унисон</div>
+          <div style="display:flex; align-items:stretch; gap:8px">
+            <!-- источники данных -->
+            <div style="display:flex; flex-direction:column; gap:8px; justify-content:center">
+              <div style="text-align:center; padding:9px 12px; border:1px solid var(--line); border-radius:12px; background:#f8fafc">
+                <div style="font-size:20px; line-height:1">🗄️</div>
+                <div style="font-weight:800; color:var(--navy); margin-top:3px">1С</div>
+                <div style="font-size:11.5px; color:#64748b">Данные по товару</div>
+              </div>
+              <div style="text-align:center; padding:9px 12px; border:1px solid var(--line); border-radius:12px; background:#f8fafc">
+                <div style="font-size:20px; line-height:1">🎁</div>
+                <div style="font-weight:800; color:var(--navy); margin-top:3px">Mindbox</div>
+                <div style="font-size:11.5px; color:#64748b">Скидки и клиенты</div>
+              </div>
+            </div>
+            <div style="display:flex; align-items:center; color:var(--muted); font-size:24px">→</div>
+            <!-- РМК — точка схождения -->
+            <div style="flex:0 0 auto; align-self:center; text-align:center; padding:14px 16px; border:2px solid var(--navy); border-radius:14px; background:#eff6ff">
+              <div style="font-size:26px; line-height:1">🧑‍💼</div>
+              <div style="font-weight:850; color:var(--navy); margin-top:5px">РМК</div>
+              <div style="font-size:11.5px; color:#475569">Рабочее место кассира</div>
+              <div style="font-size:11px; color:#64748b; margin-top:2px">здесь всё сходится</div>
+            </div>
+            <div style="display:flex; align-items:center; color:var(--muted); font-size:24px">→</div>
+            <!-- выход в фискализацию -->
+            <div style="display:flex; align-items:center; flex:1">
+              <div style="width:100%; text-align:center; padding:12px; border:1px solid var(--line); border-radius:12px; background:#f8fafc">
+                <div style="font-size:22px; line-height:1">🧾</div>
+                <div style="font-weight:800; color:var(--navy); margin-top:4px">5× Webkassa</div>
+                <div style="font-size:11.5px; color:#64748b">Фискализация → ОФД / налоговая</div>
+              </div>
+            </div>
+          </div>
+          <!-- Kaspi — попутная автоматизация -->
+          <div style="display:flex; align-items:center; gap:10px; margin-top:12px; padding:10px 12px; border:1px dashed var(--line); border-radius:12px; background:#f1f5f9">
+            <div style="font-size:20px">🛒</div>
+            <div style="font-size:12.5px; color:#475569; line-height:1.35"><b style="color:var(--navy)">Автоматизация Kaspi</b> — подключена попутно к <b>2 магазинам</b>, завязана на тот же поток продаж.</div>
+          </div>
+        </div>
+        <div class="bigarrow" style="font-size:34px">+</div>
+        <div class="card" style="border:2px solid var(--accent); background:#fffaf0; text-align:center; padding:16px 10px">
+          <div class="tag amber" style="margin-bottom:8px">Новая</div>
+          <div style="font-size:26px; line-height:1">🏷️</div>
+          <div style="font-weight:800; color:var(--accent-d); margin-top:5px">НКТ</div>
+          <div style="font-size:12px; color:#92400e; margin-top:2px">Нацкаталог + NTIN в чеки</div>
+        </div>
+      </div>
+
+      <div class="banner navy" style="margin-bottom:16px"><span class="em">🎯</span> <b>Главная задача:</b> встроить новую систему НКТ в уже работающий механизм — и <b>ничего не сломать</b>. Это несколько процессов, которые ведём <b>параллельно</b>.</div>
+
+      <!-- шаги -->
+      <div class="grid" style="grid-template-columns:repeat(6,1fr); gap:10px">
+        <div class="card" style="padding:14px; display:flex; flex-direction:column; gap:9px">
+          <div style="display:flex; align-items:center">
+            <span style="width:26px;height:26px;border-radius:8px;background:var(--navy);color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center;font-size:13px">1</span>
+          </div>
+          <div style="font-weight:750; color:var(--navy); font-size:14.5px; line-height:1.25">Подбор NTIN</div>
+          <div style="font-size:12.5px; color:#475569; line-height:1.4"><b>250</b> кодов (минимум) или <b>1250</b> (максимум). Простой поиск подходящих карточек в каталоге.</div>
+        </div>
+        <div class="card" style="padding:14px; display:flex; flex-direction:column; gap:9px">
+          <div style="display:flex; align-items:center">
+            <span style="width:26px;height:26px;border-radius:8px;background:var(--navy);color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center;font-size:13px">2</span>
+          </div>
+          <div style="font-weight:750; color:var(--navy); font-size:14.5px; line-height:1.25">Интеграция НКТ в 1С</div>
+          <div style="font-size:12.5px; color:#475569; line-height:1.4">Подключить модуль НКТ к нашей 1С. Сейчас он работает так, <b>как надо государству</b>.</div>
+        </div>
+        <div class="card" style="padding:14px; display:flex; flex-direction:column; gap:9px">
+          <div style="display:flex; align-items:center">
+            <span style="width:26px;height:26px;border-radius:8px;background:var(--navy);color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center;font-size:13px">3</span>
+          </div>
+          <div style="font-weight:750; color:var(--navy); font-size:14.5px; line-height:1.25">Перенастройка логики НКТ</div>
+          <div style="font-size:12.5px; color:#475569; line-height:1.4">До <b>5 NTIN</b> на товар + отправка «свой код → своя касса». В корне меняем логику, <b>заданную государством</b>.</div>
+        </div>
+        <div class="card" style="padding:14px; display:flex; flex-direction:column; gap:9px">
+          <div style="display:flex; align-items:center">
+            <span style="width:26px;height:26px;border-radius:8px;background:var(--navy);color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center;font-size:13px">4</span>
+          </div>
+          <div style="font-weight:750; color:var(--navy); font-size:14.5px; line-height:1.25">Адаптация Mindbox</div>
+          <div style="font-size:12.5px; color:#475569; line-height:1.4">Чтобы скидки, акции и лояльность <b>продолжали считаться корректно</b> поверх новых кодов.</div>
+        </div>
+        <div class="card" style="padding:14px; display:flex; flex-direction:column; gap:9px">
+          <div style="display:flex; align-items:center">
+            <span style="width:26px;height:26px;border-radius:8px;background:var(--navy);color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center;font-size:13px">5</span>
+          </div>
+          <div style="font-weight:750; color:var(--navy); font-size:14.5px; line-height:1.25">Адаптация Webkassa</div>
+          <div style="font-size:12.5px; color:#475569; line-height:1.4">Чтобы наши внутренние штрихкоды <span class="mono">2200000…</span> <b>больше не уходили в налоговую</b> вместо NTIN.</div>
+        </div>
+        <div class="card" style="padding:14px; display:flex; flex-direction:column; gap:9px">
+          <div style="display:flex; align-items:center">
+            <span style="width:26px;height:26px;border-radius:8px;background:var(--navy);color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center;font-size:13px">6</span>
+          </div>
+          <div style="font-weight:750; color:var(--navy); font-size:14.5px; line-height:1.25">Адаптация Kaspi</div>
+          <div style="font-size:12.5px; color:#475569; line-height:1.4">Привязать <b>NTIN</b> и в Kaspi-автоматизации. Иначе карточки товаров <b style="color:#b91c1c">заблокируются</b> — и продажи встанут.</div>
+        </div>
+      </div>
+
+      <div class="src" style="margin-top:14px">Все шесть задач ведём параллельно. Ключевая из них — перенастройка логики НКТ в 1С: именно она меняет правило «один товар — один код», заложенное государством.</div>
+    </div>
+  </section>
+
+  <!-- ============ СЛАЙД 12 — ПЛАН-МИНИМУМ ============ -->
+  <section class="slide" id="s10">
+    <div class="head">
+      <div class="num">12</div>
+      <div><h2>План-минимум · один NTIN на товар <span class="tag amber" style="vertical-align:middle">В1 · шаг 1</span></h2>
+        <div class="sub">К каждой карточке привязан один корректный NTIN — во все пять касс уходит один и тот же код</div></div>
+    </div>
+    <div class="body">
+      <div class="banner navy" style="margin-bottom:18px"><span class="em">🔎</span> <b>Суть В1:</b> Webkassa берёт код из карточки 1С. Если в карточке указан <span class="codepill ntin">NTIN</span> — именно он уходит в чек. Наша задача — вписать в каждую карточку <b>правильный NTIN</b>, подобранный по характеристикам товара.</div>
+
+      <div class="grid" style="grid-template-columns:1fr 56px 1.05fr; align-items:center; gap:8px">
+        <!-- карточка 1С -->
+        <div class="card" style="border-top:4px solid var(--navy)">
+          <div class="tag navy" style="margin-bottom:12px">Карточка товара в 1С</div>
+          <div style="font-size:14.5px; color:#334155; line-height:1.5">Поле <b>«Код НКТ»</b> заполнено <b>одним</b> значением:</div>
+          <div style="margin-top:12px; text-align:center">
+            <span class="codepill ntin mono" style="font-size:15px; padding:7px 13px">NTIN 0200351530519</span>
+          </div>
+          <div style="margin-top:12px; font-size:13px; color:#64748b; line-height:1.45">Один код на товар. Подобран так, чтобы характеристики честно совпадали (трикотаж = трикотаж).</div>
+        </div>
+
+        <div class="bigarrow">→</div>
+
+        <!-- 5 касс -->
+        <div>
+          <div style="text-align:center; font-size:13px; color:var(--muted); font-weight:700; margin-bottom:10px">Продажа через РМК — в любом из 5 магазинов</div>
+          <div class="flex col" style="gap:8px">
+            <div class="card" style="padding:9px 13px; display:flex; align-items:center; justify-content:space-between; gap:8px"><span style="font-weight:700; color:var(--navy); font-size:14px">Касса 1 · ЮЛ-1</span><span class="mono" style="background:var(--green-bg); color:#166534; font-weight:700; border-radius:6px; padding:3px 9px; font-size:12px">NTIN 0200…519</span></div>
+            <div class="card" style="padding:9px 13px; display:flex; align-items:center; justify-content:space-between; gap:8px"><span style="font-weight:700; color:var(--navy); font-size:14px">Касса 2 · ЮЛ-2</span><span class="mono" style="background:var(--green-bg); color:#166534; font-weight:700; border-radius:6px; padding:3px 9px; font-size:12px">NTIN 0200…519</span></div>
+            <div class="card" style="padding:9px 13px; display:flex; align-items:center; justify-content:space-between; gap:8px"><span style="font-weight:700; color:var(--navy); font-size:14px">Касса 3 · ЮЛ-3</span><span class="mono" style="background:var(--green-bg); color:#166534; font-weight:700; border-radius:6px; padding:3px 9px; font-size:12px">NTIN 0200…519</span></div>
+            <div class="card" style="padding:9px 13px; display:flex; align-items:center; justify-content:space-between; gap:8px"><span style="font-weight:700; color:var(--navy); font-size:14px">Касса 4 · ЮЛ-4</span><span class="mono" style="background:var(--green-bg); color:#166534; font-weight:700; border-radius:6px; padding:3px 9px; font-size:12px">NTIN 0200…519</span></div>
+            <div class="card" style="padding:9px 13px; display:flex; align-items:center; justify-content:space-between; gap:8px"><span style="font-weight:700; color:var(--navy); font-size:14px">Касса 5 · ЮЛ-5</span><span class="mono" style="background:var(--green-bg); color:#166534; font-weight:700; border-radius:6px; padding:3px 9px; font-size:12px">NTIN 0200…519</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="banner green" style="margin-top:18px"><span class="em">✅</span> <b>Готовый рабочий процесс:</b> чеки корректны по характеристикам, требование к срокам 2026 закрыто. <b>Минус:</b> данные по юрлицам одинаковые — риск дробления остаётся.</div>
+    </div>
+  </section>
+
+  <!-- ============ СЛАЙД 13 — ПЛАН-МАКСИМУМ ============ -->
+  <section class="slide" id="s11">
+    <div class="head">
+      <div class="num">13</div>
+      <div><h2>План-максимум · пять NTIN на товар <span class="tag green" style="vertical-align:middle">В1 · шаг 2</span></h2>
+        <div class="sub">В каждой карточке — пять разных NTIN, по одному на кассу. При продаже уходит «свой» код юрлица</div></div>
+    </div>
+    <div class="body">
+      <div class="banner navy" style="margin-bottom:18px"><span class="em">🎯</span> Тот же механизм В1, но <b>1С подставляет NTIN в зависимости от кассы</b>: на одной карточке — пять кодов, и при продаже уходит код того юрлица, через которое пробили чек.</div>
+
+      <div class="grid" style="grid-template-columns:1fr 56px 1.05fr; align-items:center; gap:8px">
+        <!-- карточка с 5 NTIN -->
+        <div class="card" style="border-top:4px solid var(--navy)">
+          <div class="tag navy" style="margin-bottom:12px">Карточка товара в 1С — 5 кодов</div>
+          <div class="flex col" style="gap:7px">
+            <div style="display:flex; align-items:center; gap:8px; font-size:13.5px"><span style="font-weight:700; color:var(--navy); min-width:58px">Касса 1</span><span style="color:#94a3b8">→</span><span class="mono" style="background:#e0e7ff; color:#3730a3; font-weight:700; border-radius:6px; padding:2px 8px; font-size:12px">NTIN 0200…519</span></div>
+            <div style="display:flex; align-items:center; gap:8px; font-size:13.5px"><span style="font-weight:700; color:var(--navy); min-width:58px">Касса 2</span><span style="color:#94a3b8">→</span><span class="mono" style="background:#dcfce7; color:#166534; font-weight:700; border-radius:6px; padding:2px 8px; font-size:12px">NTIN 0200…526</span></div>
+            <div style="display:flex; align-items:center; gap:8px; font-size:13.5px"><span style="font-weight:700; color:var(--navy); min-width:58px">Касса 3</span><span style="color:#94a3b8">→</span><span class="mono" style="background:#fef3c7; color:#92400e; font-weight:700; border-radius:6px; padding:2px 8px; font-size:12px">NTIN 0200…533</span></div>
+            <div style="display:flex; align-items:center; gap:8px; font-size:13.5px"><span style="font-weight:700; color:var(--navy); min-width:58px">Касса 4</span><span style="color:#94a3b8">→</span><span class="mono" style="background:#ffe4e6; color:#9f1239; font-weight:700; border-radius:6px; padding:2px 8px; font-size:12px">NTIN 0200…540</span></div>
+            <div style="display:flex; align-items:center; gap:8px; font-size:13.5px"><span style="font-weight:700; color:var(--navy); min-width:58px">Касса 5</span><span style="color:#94a3b8">→</span><span class="mono" style="background:#cffafe; color:#155e75; font-weight:700; border-radius:6px; padding:2px 8px; font-size:12px">NTIN 0200…557</span></div>
+          </div>
+          <div style="margin-top:12px; font-size:13px; color:#64748b; line-height:1.45">5 разных карточек НКТ, у всех характеристики совпадают с товаром.</div>
+        </div>
+
+        <div class="bigarrow">→</div>
+
+        <!-- результат: каждая касса свой код -->
+        <div>
+          <div style="text-align:center; font-size:13px; color:var(--muted); font-weight:700; margin-bottom:10px">Продажа через РМК → 1С смотрит, какая касса</div>
+          <div class="flex col" style="gap:8px">
+            <div class="card" style="padding:9px 13px; display:flex; align-items:center; justify-content:space-between; gap:8px"><span style="font-weight:700; color:var(--navy); font-size:14px">Касса 1 · ЮЛ-1</span><span class="mono" style="background:#e0e7ff; color:#3730a3; font-weight:700; border-radius:6px; padding:3px 9px; font-size:12px">NTIN 0200…519</span></div>
+            <div class="card" style="padding:9px 13px; display:flex; align-items:center; justify-content:space-between; gap:8px"><span style="font-weight:700; color:var(--navy); font-size:14px">Касса 2 · ЮЛ-2</span><span class="mono" style="background:#dcfce7; color:#166534; font-weight:700; border-radius:6px; padding:3px 9px; font-size:12px">NTIN 0200…526</span></div>
+            <div class="card" style="padding:9px 13px; display:flex; align-items:center; justify-content:space-between; gap:8px"><span style="font-weight:700; color:var(--navy); font-size:14px">Касса 3 · ЮЛ-3</span><span class="mono" style="background:#fef3c7; color:#92400e; font-weight:700; border-radius:6px; padding:3px 9px; font-size:12px">NTIN 0200…533</span></div>
+            <div class="card" style="padding:9px 13px; display:flex; align-items:center; justify-content:space-between; gap:8px"><span style="font-weight:700; color:var(--navy); font-size:14px">Касса 4 · ЮЛ-4</span><span class="mono" style="background:#ffe4e6; color:#9f1239; font-weight:700; border-radius:6px; padding:3px 9px; font-size:12px">NTIN 0200…540</span></div>
+            <div class="card" style="padding:9px 13px; display:flex; align-items:center; justify-content:space-between; gap:8px"><span style="font-weight:700; color:var(--navy); font-size:14px">Касса 5 · ЮЛ-5</span><span class="mono" style="background:#cffafe; color:#155e75; font-weight:700; border-radius:6px; padding:3px 9px; font-size:12px">NTIN 0200…557</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="banner green" style="margin-top:16px"><span class="em">✅</span> Данные по юрлицам <b>различаются</b> → признак дробления снимается.</div>
+      <div class="banner amber" style="margin-top:10px"><span class="em">⚠️</span> Кратно больше работы: на каждую из <b>~250 категорий</b> нужно подобрать <b>5</b> совпадающих карточек (≈1250 подборов) и завести соответствие «касса → NTIN» в 1С.</div>
+    </div>
+  </section>
+
+</div>
+
+<!-- ============ Навигация ============ -->
+<button class="arrow" id="prev" aria-label="Назад">‹</button>
+<button class="arrow" id="next" aria-label="Вперёд">›</button>
+<div class="nav">
+  <span class="counter" id="counter">1 / 14</span>
+  <div class="dots" id="dots"></div>
+</div>
+<div class="hint">← → или пробел для перелистывания</div>
+
+<script>
+  const slides = Array.from(document.querySelectorAll('.slide'));
+  const total = slides.length;
+  let cur = 0;
+  const dotsWrap = document.getElementById('dots');
+  const counter = document.getElementById('counter');
+  const prevBtn = document.getElementById('prev');
+  const nextBtn = document.getElementById('next');
+  const progress = document.getElementById('progress');
+
+  slides.forEach((_, i) => {
+    const d = document.createElement('div');
+    d.className = 'pdot';
+    d.addEventListener('click', () => go(i));
+    dotsWrap.appendChild(d);
+  });
+  const pdots = Array.from(document.querySelectorAll('.pdot'));
+
+  function go(i){
+    cur = Math.max(0, Math.min(total - 1, i));
+    slides.forEach((s, idx) => s.classList.toggle('active', idx === cur));
+    pdots.forEach((d, idx) => d.classList.toggle('active', idx === cur));
+    counter.textContent = (cur + 1) + ' / ' + total;
+    progress.style.width = ((cur) / (total - 1) * 100) + '%';
+    prevBtn.disabled = cur === 0;
+    nextBtn.disabled = cur === total - 1;
+    slides[cur].scrollTop = 0;
+  }
+  const next = () => go(cur + 1);
+  const prev = () => go(cur - 1);
+
+  nextBtn.addEventListener('click', next);
+  prevBtn.addEventListener('click', prev);
+  document.addEventListener('keydown', e => {
+    if (['ArrowRight','PageDown',' '].includes(e.key)){ e.preventDefault(); next(); }
+    else if (['ArrowLeft','PageUp'].includes(e.key)){ e.preventDefault(); prev(); }
+    else if (e.key === 'Home'){ go(0); }
+    else if (e.key === 'End'){ go(total - 1); }
+  });
+  // свайп на тачскрине
+  let tx = 0;
+  document.addEventListener('touchstart', e => tx = e.changedTouches[0].clientX, {passive:true});
+  document.addEventListener('touchend', e => {
+    const dx = e.changedTouches[0].clientX - tx;
+    if (Math.abs(dx) > 60){ dx < 0 ? next() : prev(); }
+  }, {passive:true});
+
+  go(0);
+</script>
+</body>
+</html>

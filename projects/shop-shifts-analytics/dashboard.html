@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Анализ смен и сочетаемости продавцов</title>
+<style>
+  :root{
+    --bg:#0f1420; --panel:#161d2e; --panel2:#1c2538; --line:#28324a;
+    --txt:#e7ecf5; --mut:#93a0bd; --accent:#5b8cff; --good:#2ecc71; --bad:#ff5d6c;
+    --mid:#c9d2e6; --chip:#222c44;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--txt);
+    font:14px/1.45 -apple-system,Segoe UI,Roboto,Arial,sans-serif}
+  a{color:var(--accent)}
+  header{position:sticky;top:0;z-index:20;background:linear-gradient(180deg,#121826,#0f1420);
+    border-bottom:1px solid var(--line);padding:14px 20px;display:flex;gap:18px;
+    align-items:center;flex-wrap:wrap}
+  header h1{font-size:17px;margin:0;font-weight:650;letter-spacing:.2px}
+  .sel{display:flex;align-items:center;gap:8px}
+  .sel label{color:var(--mut);font-size:12px;text-transform:uppercase;letter-spacing:.5px}
+  select{background:var(--panel2);color:var(--txt);border:1px solid var(--line);
+    border-radius:8px;padding:7px 10px;font-size:14px;min-width:170px}
+  .spacer{flex:1}
+  .badge{font-size:11px;padding:3px 9px;border-radius:20px;background:var(--chip);color:var(--mut)}
+  .badge.warn{background:#3a2e12;color:#ffcf5c}
+  main{padding:20px;max-width:1280px;margin:0 auto}
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:22px}
+  .kpi{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+  .kpi .v{font-size:21px;font-weight:680;margin-top:3px}
+  .kpi .l{color:var(--mut);font-size:12px}
+  section{background:var(--panel);border:1px solid var(--line);border-radius:14px;
+    padding:18px 20px;margin-bottom:20px}
+  section h2{margin:0 0 4px;font-size:15px}
+  section .sub{color:var(--mut);font-size:12.5px;margin-bottom:14px}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{padding:8px 10px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+  th:first-child,td:first-child{text-align:left}
+  th{color:var(--mut);font-weight:600;font-size:11.5px;text-transform:uppercase;letter-spacing:.4px;
+    position:sticky;top:62px;background:var(--panel)}
+  tr:hover td{background:#1a2235}
+  .pill{display:inline-block;padding:2px 8px;border-radius:20px;font-size:11px;font-weight:600}
+  .s-strong{background:rgba(46,204,113,.16);color:#52e08c}
+  .s-mid{background:rgba(201,210,230,.12);color:#c9d2e6}
+  .s-weak{background:rgba(255,93,108,.16);color:#ff8a95}
+  .s-na{background:#222c44;color:#7f8db0}
+  .tag{display:inline-block;background:var(--chip);border-radius:6px;padding:2px 7px;margin:1px 2px;font-size:12px}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+  @media(max-width:900px){.grid2{grid-template-columns:1fr}}
+  .muted{color:var(--mut)}
+  .heat td.cell{text-align:center;font-variant-numeric:tabular-nums;border:1px solid var(--bg)}
+  .matrix{overflow:auto}
+  .matrix table{font-size:12px}
+  .matrix th.v{writing-mode:vertical-rl;transform:rotate(180deg);text-align:left;height:90px;vertical-align:bottom}
+  .bars{display:flex;align-items:flex-end;gap:3px;height:160px;margin-top:10px;
+    border-bottom:1px solid var(--line);padding-bottom:2px}
+  .bars.mini{height:56px;gap:2px;margin:0;padding-bottom:0}
+  .bars.mini .bar{flex:0 0 14px;min-width:14px;background:#4f7bdc}
+  .bar{flex:1;min-width:6px;background:var(--accent);border-radius:3px 3px 0 0;position:relative;opacity:.85}
+  .bar:hover{opacity:1;z-index:60}
+  .bar .tip{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);margin-bottom:6px;
+    display:none;background:#0b0f18;border:1px solid var(--line);border-radius:9px;padding:9px 11px;
+    font-size:11px;line-height:1.55;color:var(--txt);text-align:left;width:max-content;max-width:360px;
+    white-space:normal;box-shadow:0 10px 30px rgba(0,0,0,.55);z-index:60}
+  .bar:hover .tip{display:block}
+  .bar .tip b{color:#9cc0ff}
+  .axis{display:flex;justify-content:space-between;color:var(--mut);font-size:10px;margin-top:4px}
+  .note{font-size:12px;color:var(--mut);background:var(--panel2);border:1px dashed var(--line);
+    border-radius:10px;padding:10px 14px;margin-bottom:20px}
+  .loading{padding:60px;text-align:center;color:var(--mut)}
+  .num{font-variant-numeric:tabular-nums}
+  .small{font-size:11px;color:var(--mut)}
+  .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--mut);margin-top:8px}
+  .legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+</style>
+</head>
+<body>
+<header>
+  <h1>📊 Смены и сочетаемость продавцов</h1>
+  <div class="sel"><label>Магазин</label><select id="storeSel"></select></div>
+  <div class="sel"><label>Месяц</label><select id="monthSel"></select></div>
+  <div class="spacer"></div>
+  <span id="freshBadge" class="badge">загрузка…</span>
+</header>
+<main>
+  <div id="content"><div class="loading">Загружаю данные из таблицы…</div></div>
+</main>
+
+<script>
+const GAS_URL = "https://script.google.com/macros/s/AKfycbzv9MpMf44oRjDF4qtj_HXmm_AuLotSjEQ3qzApIt7TUyCGNJblRTTpQepyIHDCiXlg/exec";
+const MIN_SHIFTS = 3;        // минимум смен, чтобы классифицировать силу
+const STRONG = 1.10, WEAK = 0.90; // пороги силы относительно медианы магазина
+const MONTH_RU = ['','Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
+
+let DATA = null;
+const I = {store:0, ymd:1, check:2, op:3, cnt:4, seller:5, amt:6};
+
+// ---- загрузка через JSONP (работает из file://) ----
+window.__onData = function(payload){ DATA = payload; init(); };
+(function load(){
+  const s = document.createElement('script');
+  s.src = GAS_URL + '?callback=__onData&_=' + Date.now();
+  s.onerror = ()=>{ document.getElementById('content').innerHTML =
+    '<div class="loading">Не удалось загрузить данные. Проверьте интернет и доступ к скрипту.</div>'; };
+  document.body.appendChild(s);
+})();
+
+// ---- форматирование ----
+const nf = new Intl.NumberFormat('ru-RU');
+const money = v => nf.format(Math.round(v)) + ' ₸';
+const moneyK = v => { v=Math.round(v);
+  if(Math.abs(v)>=1e6) return (v/1e6).toFixed(1).replace('.',',')+'М';
+  if(Math.abs(v)>=1e3) return Math.round(v/1e3)+'К'; return ''+v; };
+const pct = v => (v*100).toFixed(1).replace('.',',') + '%';
+const int = v => nf.format(v);
+
+function init(){
+  const stores = [...new Set(DATA.rows.map(r=>r[I.store]))].sort();
+  const months = [...new Set(DATA.rows.map(r=>r[I.ymd].slice(0,7)))].sort();
+  const storeSel = document.getElementById('storeSel');
+  const monthSel = document.getElementById('monthSel');
+  storeSel.innerHTML = stores.map(s=>`<option>${s}</option>`).join('');
+  monthSel.innerHTML = months.map(m=>{
+    const [y,mo]=m.split('-'); return `<option value="${m}">${MONTH_RU[+mo]} ${y}</option>`;
+  }).join('');
+  // выбрать самый свежий ПОЛНЫЙ-ish месяц по умолчанию (предпоследний, чтобы не текущий-обрезанный)
+  const def = months.length>1 ? months[months.length-2] : months[months.length-1];
+  monthSel.value = def;
+  // магазин с наибольшим объёмом в этом месяце
+  storeSel.value = bestStore(stores, def);
+  const d = new Date(DATA.generatedAt);
+  document.getElementById('freshBadge').textContent =
+    'данные на ' + d.toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
+  storeSel.onchange = monthSel.onchange = render;
+  render();
+}
+function bestStore(stores, ym){
+  let best=stores[0], bestN=-1;
+  stores.forEach(s=>{ const n=DATA.rows.filter(r=>r[I.store]===s && r[I.ymd].slice(0,7)===ym && r[I.op]==='Продажа').length;
+    if(n>bestN){bestN=n;best=s;} });
+  return best;
+}
+
+// ================= РАСЧЁТЫ =================
+function compute(store, ym){
+  const all = DATA.rows.filter(r=>r[I.store]===store && r[I.ymd].slice(0,7)===ym);
+  const sales = all.filter(r=>r[I.op]==='Продажа');
+  const returns = all.filter(r=>r[I.op]!=='Продажа');
+
+  // --- смены по дням ---
+  const byDay = {};
+  sales.forEach(r=>{
+    const d = byDay[r[I.ymd]] || (byDay[r[I.ymd]]={sellers:new Set(),rev:0,checks:new Set(),items:0,perSeller:{}});
+    d.sellers.add(r[I.seller]); d.rev+=r[I.amt]; d.checks.add(r[I.check]); d.items++;
+    const ps=d.perSeller[r[I.seller]]||(d.perSeller[r[I.seller]]={rev:0,items:0,checks:new Set()});
+    ps.rev+=r[I.amt]; ps.items++; ps.checks.add(r[I.check]);
+  });
+  const shifts = Object.keys(byDay).sort().map(ymd=>{
+    const d=byDay[ymd]; const hc=d.sellers.size;
+    return {ymd, sellers:[...d.sellers].sort(), hc, rev:d.rev, checks:d.checks.size,
+      items:d.items, perPerson:d.rev/hc, avgCheck:d.rev/(d.checks.size||1)};
+  });
+
+  // --- метрики продавцов ---
+  const sm = {};
+  sales.forEach(r=>{
+    const s=sm[r[I.seller]]||(sm[r[I.seller]]={seller:r[I.seller],rev:0,items:0,
+      checks:new Set(),days:new Set(),indivRev:0,indivChecks:new Set(),collabRev:0,collabChecks:new Set(),
+      retAmt:0,retCnt:0});
+    s.rev+=r[I.amt]; s.items++; s.checks.add(r[I.check]); s.days.add(r[I.ymd]);
+    if(r[I.cnt]>1){s.collabRev+=r[I.amt]; s.collabChecks.add(r[I.check]);}
+    else {s.indivRev+=r[I.amt]; s.indivChecks.add(r[I.check]);}
+  });
+  returns.forEach(r=>{ const s=sm[r[I.seller]]; if(s){s.retAmt+=r[I.amt]; s.retCnt++;} });
+  const sellers = Object.values(sm).map(s=>({
+    seller:s.seller, rev:s.rev, shifts:s.days.size, checks:s.checks.size, items:s.items,
+    revPerShift:s.rev/(s.days.size||1), avgCheck:s.rev/(s.checks.size||1), depth:s.items/(s.checks.size||1),
+    indivRev:s.indivRev, indivChecks:s.indivChecks.size, collabRev:s.collabRev, collabChecks:s.collabChecks.size,
+    retAmt:s.retAmt, retCnt:s.retCnt
+  })).sort((a,b)=>b.rev-a.rev);
+
+  // --- сила (медиана revPerShift среди тех, у кого >=MIN_SHIFTS) ---
+  const elig = sellers.filter(s=>s.shifts>=MIN_SHIFTS).map(s=>s.revPerShift).sort((a,b)=>a-b);
+  const median = elig.length? (elig.length%2? elig[(elig.length-1)/2] : (elig[elig.length/2-1]+elig[elig.length/2])/2) : 0;
+  const strengthOf = {};
+  sellers.forEach(s=>{
+    if(s.shifts<MIN_SHIFTS){ s.strength='na'; }
+    else if(s.revPerShift>=STRONG*median){ s.strength='strong'; }
+    else if(s.revPerShift<=WEAK*median){ s.strength='weak'; }
+    else { s.strength='mid'; }
+    strengthOf[s.seller]=s.strength;
+  });
+
+  // --- полные составы (уникальные наборы) ---
+  const shiftByYmd={}; shifts.forEach(s=>shiftByYmd[s.ymd]=s);
+  const maxDayRev=Math.max(1,...shifts.map(s=>s.rev));
+  const comboMap={};
+  shifts.forEach(sh=>{
+    const key=sh.sellers.join(' + ');
+    const c=comboMap[key]||(comboMap[key]={key,sellers:sh.sellers,hc:sh.hc,days:0,rev:0,dayList:[]});
+    c.days++; c.rev+=sh.rev; c.dayList.push(sh.ymd);
+  });
+  const combos=Object.values(comboMap).map(c=>({
+    key:c.key, sellers:c.sellers, hc:c.hc, days:c.days, avgRev:c.rev/c.days,
+    dayList:c.dayList.sort()
+  })).sort((a,b)=> b.days-a.days || b.avgRev-a.avgRev);
+
+  // --- детализация чеков по дням (для всплывашек) ---
+  const dayChecks={};
+  sales.forEach(r=>{
+    const day=dayChecks[r[I.ymd]]||(dayChecks[r[I.ymd]]={});
+    const ch=day[r[I.check]]||(day[r[I.check]]={check:r[I.check],amount:0,items:0,sellers:new Set()});
+    ch.amount+=r[I.amt]; ch.items++; ch.sellers.add(r[I.seller]);
+  });
+  Object.keys(dayChecks).forEach(d=>{
+    dayChecks[d]=Object.values(dayChecks[d]).map(c=>({check:c.check,amount:c.amount,items:c.items,
+      sellers:[...c.sellers]})).sort((a,b)=>b.amount-a.amount);
+  });
+
+  // --- KPI ---
+  const totRev=sales.reduce((s,r)=>s+r[I.amt],0);
+  const totRet=returns.reduce((s,r)=>s+r[I.amt],0);
+  const allChecks=new Set(sales.map(r=>r[I.check])).size;
+  const kpi={rev:totRev,ret:totRet,checks:allChecks,days:shifts.length,
+    avgDay:totRev/(shifts.length||1),avgCheck:totRev/(allChecks||1),staff:sellers.length};
+
+  return {shifts,shiftByYmd,maxDayRev,sellers,combos,dayChecks,kpi,median};
+}
+
+// ================= ОТРИСОВКА =================
+function colorScale(v,min,max){ // зелёный=высоко, красный=низко
+  if(max<=min) return 'rgba(120,140,180,.18)';
+  const t=Math.max(0,Math.min(1,(v-min)/(max-min)));
+  const r=Math.round(255*(1-t)+46*t), g=Math.round(93*(1-t)+204*t), b=Math.round(108*(1-t)+113*t);
+  return `rgba(${r},${g},${b},.22)`;
+}
+const pillOf=s=> s==='strong'?'<span class="pill s-strong">🟢 сильный</span>':
+  s==='weak'?'<span class="pill s-weak">🔴 слабый</span>':
+  s==='mid'?'<span class="pill s-mid">⚪ средний</span>':'<span class="pill s-na">◌ мало данных</span>';
+
+function render(){
+  const store=document.getElementById('storeSel').value;
+  const ym=document.getElementById('monthSel').value;
+  const m=compute(store,ym);
+  const [y,mo]=ym.split('-');
+  const isCurrent = ym === maxMonth();
+  const c=document.getElementById('content');
+
+  let html='';
+  if(isCurrent) html+=`<div class="note">⚠️ <b>${MONTH_RU[+mo]} ${y}</b> — текущий (неполный) месяц: данные накапливаются, показатели промежуточные.</div>`;
+  html+=`<div class="note">Состав смены = продавцы, сделавшие ≥1 продажу в этот день. Продавец без продаж за день в данных не виден (отдельного табеля присутствия нет).</div>`;
+
+  // KPI
+  html+=`<div class="kpis">
+    <div class="kpi"><div class="l">Выручка за месяц</div><div class="v">${money(m.kpi.rev)}</div></div>
+    <div class="kpi"><div class="l">Возвраты</div><div class="v">${money(m.kpi.ret)}</div></div>
+    <div class="kpi"><div class="l">Чеков продаж</div><div class="v num">${int(m.kpi.checks)}</div></div>
+    <div class="kpi"><div class="l">Рабочих дней</div><div class="v num">${int(m.kpi.days)}</div></div>
+    <div class="kpi"><div class="l">Выручка / день</div><div class="v">${money(m.kpi.avgDay)}</div></div>
+    <div class="kpi"><div class="l">Средний чек</div><div class="v">${money(m.kpi.avgCheck)}</div></div>
+    <div class="kpi"><div class="l">Продавцов</div><div class="v num">${int(m.kpi.staff)}</div></div>
+  </div>`;
+
+  // A. Сотрудники
+  html+=`<section><h2>👤 Сотрудники</h2>
+    <div class="sub">Сила определяется по выручке на смену относительно медианы магазина за месяц (${money(m.median)}). Сильный ≥ +10%, слабый ≤ −10%.</div>
+    <table><thead><tr>
+      <th>Продавец</th><th>Сила</th><th>Выручка</th><th>Смен</th><th>Выручка/смену</th>
+      <th>Ср. чек</th><th>Глубина чека</th><th>Индив. / Совм.</th><th>Возвраты</th>
+    </tr></thead><tbody>`;
+  m.sellers.forEach(s=>{
+    html+=`<tr>
+      <td>${s.seller}</td><td style="text-align:left">${pillOf(s.strength)}</td>
+      <td>${money(s.rev)}</td><td class="num">${s.shifts}</td><td>${money(s.revPerShift)}</td>
+      <td>${money(s.avgCheck)}</td><td class="num">${s.depth.toFixed(1).replace('.',',')}</td>
+      <td class="small">${money(s.indivRev)} / ${money(s.collabRev)}</td>
+      <td class="small">${s.retCnt? money(s.retAmt)+' ('+s.retCnt+')':'—'}</td>
+    </tr>`;
+  });
+  html+=`</tbody></table></section>`;
+
+  // B. Составы смен
+  html+=`<section><h2>🧩 Составы смен</h2>
+    <div class="sub">Уникальные составы (кто работал в один день). Для каждого — продажи по дням: один столбец = один день. Наведите на столбец — чеки этого дня с участниками.</div>
+    <table><thead><tr>
+      <th>Состав</th><th>Чел.</th><th>Дней</th><th style="text-align:left">Продажи по дням (столбец = день)</th>
+    </tr></thead><tbody>`;
+  m.combos.forEach(c=>{
+    html+=`<tr>
+      <td>${c.sellers.map(x=>'<span class="tag">'+x+'</span>').join('')}</td>
+      <td class="num">${c.hc}</td><td class="num">${c.days}</td>
+      <td style="text-align:left">${comboBars(c,m)}</td>
+    </tr>`;
+  });
+  html+=`</tbody></table></section>`;
+
+  // E. Динамика по дням
+  html+=`<section><h2>📅 Динамика по дням</h2>
+    <div class="sub">Выручка магазина по дням месяца. Наведите на столбец — чеки этого дня с участниками.</div>
+    ${dayBars(m)}</section>`;
+
+  c.innerHTML=html;
+}
+
+function dayTip(ymd,sh,m){
+  const checks=m.dayChecks[ymd]||[];
+  let t=`<span class="tip"><b>${ymd.slice(8)}.${ymd.slice(5,7)}</b> · ${money(sh.rev)} · ${checks.length} чек(ов) · ${sh.hc} чел`;
+  checks.forEach(ch=>{ t+=`<br>#${ch.check} · ${money(ch.amount)} · ${ch.items} поз · ${ch.sellers.join(', ')}`; });
+  return t+'</span>';
+}
+function comboBars(c,m){
+  let h='<div class="bars mini">';
+  c.dayList.forEach(ymd=>{
+    const sh=m.shiftByYmd[ymd];
+    const hgt=Math.max(5,sh.rev/m.maxDayRev*100);
+    h+=`<div class="bar" style="height:${hgt}%">${dayTip(ymd,sh,m)}</div>`;
+  });
+  return h+'</div>';
+}
+function dayBars(m){
+  const shifts=m.shifts;
+  if(!shifts.length) return '<div class="muted">Нет данных.</div>';
+  const mx=m.maxDayRev;
+  let h='<div class="bars">';
+  shifts.forEach(s=>{ h+=`<div class="bar" style="height:${Math.max(3,s.rev/mx*100)}%">${dayTip(s.ymd,s,m)}</div>`; });
+  h+='</div><div class="axis"><span>'+shifts[0].ymd.slice(8)+'</span><span>'+
+     'макс. день: '+moneyK(mx)+'</span><span>'+shifts[shifts.length-1].ymd.slice(8)+'</span></div>';
+  return h;
+}
+function maxMonth(){ return [...new Set(DATA.rows.map(r=>r[I.ymd].slice(0,7)))].sort().pop(); }
+</script>
+</body>
+</html>

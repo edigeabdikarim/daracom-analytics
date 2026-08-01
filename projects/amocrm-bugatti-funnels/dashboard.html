@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Воронка AmoCRM «Магазин» — Bugatti</title>
+<style>
+  :root{
+    --bg:#f4f6f9; --card:#fff; --ink:#1a2230; --muted:#6b7686;
+    --line:#e6eaf0; --navy:#1e3a5f; --navy2:#27496d; --accent:#2f6fed;
+    --green:#1f9d57; --green-bg:#e7f6ee; --red:#d64545; --red-bg:#fbeaea;
+    --amber:#c98a16; --amber-bg:#fdf3e1; --violet:#7a5cc7;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;
+    background:var(--bg);color:var(--ink);font-size:14px;line-height:1.45}
+  .wrap{max-width:1280px;margin:0 auto;padding:18px}
+  header.top{display:flex;flex-wrap:wrap;align-items:center;gap:14px;justify-content:space-between;
+    background:linear-gradient(135deg,var(--navy),var(--navy2));color:#fff;border-radius:14px;
+    padding:18px 22px;margin-bottom:16px;box-shadow:0 6px 20px rgba(30,58,95,.18)}
+  header.top h1{font-size:19px;margin:0;font-weight:650;letter-spacing:.2px}
+  header.top .sub{font-size:12px;opacity:.78;margin-top:3px}
+  .controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:16px}
+  .seg{display:inline-flex;background:#fff;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+  .seg button{border:0;background:transparent;padding:8px 14px;cursor:pointer;font-size:13px;color:var(--muted);font-weight:550}
+  .seg button.on{background:var(--navy);color:#fff}
+  select,input[type=date]{padding:8px 11px;border:1px solid var(--line);border-radius:10px;background:#fff;
+    font-size:13px;color:var(--ink);font-family:inherit}
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:18px}
+  .kpi{background:var(--card);border:1px solid var(--line);border-radius:13px;padding:14px 16px;position:relative}
+  .kpi .lbl{font-size:11.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px;font-weight:600}
+  .kpi .val{font-size:25px;font-weight:720;margin-top:5px;letter-spacing:-.5px}
+  .kpi .hint{font-size:11.5px;color:var(--muted);margin-top:3px}
+  .kpi.accent{background:var(--navy);color:#fff}
+  .kpi.accent .lbl,.kpi.accent .hint{color:rgba(255,255,255,.75)}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media(max-width:880px){.grid{grid-template-columns:1fr}}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:13px;padding:16px 18px;margin-bottom:16px}
+  .card h2{font-size:14.5px;margin:0 0 12px;font-weight:650;display:flex;align-items:center;gap:8px}
+  .card h2 .tag{font-size:11px;font-weight:600;color:var(--muted);background:var(--bg);padding:2px 8px;border-radius:20px}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line)}
+  th{font-size:11px;text-transform:uppercase;letter-spacing:.3px;color:var(--muted);font-weight:650}
+  td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+  tr.tot td{font-weight:720;border-top:2px solid var(--navy);border-bottom:0}
+  tr:last-child td{border-bottom:0}
+  .bar{height:9px;background:var(--bg);border-radius:6px;overflow:hidden;min-width:60px}
+  .bar>span{display:block;height:100%;border-radius:6px}
+  .pill{display:inline-block;padding:2px 9px;border-radius:20px;font-size:12px;font-weight:600}
+  .pill.g{background:var(--green-bg);color:var(--green)}
+  .pill.r{background:var(--red-bg);color:var(--red)}
+  .pill.a{background:var(--amber-bg);color:var(--amber)}
+  .funnelrow{display:flex;align-items:center;gap:10px;margin:7px 0}
+  .funnelrow .nm{width:160px;font-size:12.5px;flex-shrink:0}
+  .funnelrow .track{flex:1;background:var(--bg);border-radius:7px;height:24px;position:relative;overflow:hidden}
+  .funnelrow .track>span{display:block;height:100%;background:linear-gradient(90deg,var(--accent),var(--navy));
+    border-radius:7px;min-width:2px}
+  .funnelrow .vv{width:96px;text-align:right;font-variant-numeric:tabular-nums;font-size:12.5px;font-weight:600}
+  .muted{color:var(--muted)}
+  .note{font-size:11.5px;color:var(--muted);margin-top:10px;line-height:1.5}
+  .loading{text-align:center;padding:60px;color:var(--muted)}
+  .err{background:var(--red-bg);color:var(--red);padding:16px;border-radius:12px;font-size:13px}
+  code{background:var(--bg);padding:1px 6px;border-radius:5px;font-size:12px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div>
+      <h1>📊 Воронка AmoCRM «Магазин» — Bugatti</h1>
+      <div class="sub" id="meta">загрузка данных…</div>
+    </div>
+    <div class="seg" id="modeSeg">
+      <button data-mode="day">День</button>
+      <button data-mode="week">Неделя</button>
+      <button data-mode="month" class="on">Месяц</button>
+      <button data-mode="all">Весь период</button>
+    </div>
+  </header>
+
+  <div id="app"><div class="loading">⏳ Загрузка данных из data.json…</div></div>
+</div>
+
+<script>
+// ============================ СПРАВОЧНИКИ ============================
+const STAGE = {
+  82087150:"Неразобранное", 82087154:"Новая заявка",
+  82087166:"Вернулся с Игнора", 83878718:"Вернулся с реализовано", 83878722:"Вернулся с закрытых",
+  83932038:"Отметки блогеров/стилистов", 82098450:"Оффлайн / резерв", 82098454:"Счёт выставлен/оплачен",
+  82316442:"В пути", 82586270:"Ожидание ответа", 83931798:"Передали в оффлайн",
+  83931862:"Блогеры/стилисты", 142:"Успешно реализовано", 143:"Закрыто и не реализовано"
+};
+const ST = { UNSORTED:82087150, NEW:82087154, RET_IGNORE:82087166, RET_REAL:83878718, RET_CLOSED:83878722,
+  BLOG_MARK:83932038, OFFLINE:82098450, INVOICE:82098454, ONWAY:82316442, WAITING:82586270,
+  TO_OFFLINE:83931798, BLOG:83931862, WON:142, LOST:143 };
+
+// Рабочие этапы (движение/остатки)
+const WORK_STAGES = [ST.OFFLINE, ST.INVOICE, ST.ONWAY, ST.WAITING, ST.TO_OFFLINE];
+// Этапы когортной воронки (судьба новых заявок)
+const COHORT_STAGES = [ST.OFFLINE, ST.WAITING, ST.TO_OFFLINE, ST.INVOICE, ST.ONWAY, ST.WON, ST.LOST];
+const RETURN_STAGES = [ST.RET_CLOSED, ST.RET_REAL, ST.RET_IGNORE];
+const BLOG_STAGES = [ST.BLOG_MARK, ST.BLOG];
+
+// Каналы по тегам (приоритетный матч по подстроке). 6 каналов.
+const CHANNELS = [
+  {key:"Bgt Alm",  match:t=>/bgt alm/i.test(t)},
+  {key:"Bgt Ast",  match:t=>/bgt ast/i.test(t)},
+  {key:"Bgt Disc", match:t=>/bgt disc|buggati disc/i.test(t)},
+  {key:"Entiere",  match:t=>/entiere/i.test(t)},
+  {key:"Above",    match:t=>/above/i.test(t)},
+  {key:"WZ",       match:t=>/^wz\b|^wz\s|wz \(/i.test(t)}
+];
+const IGNORE_TAG = t=>/блогер|таргет|каспи/i.test(t);
+
+// Причины закрытия (маппинг поля Amo -> отображение)
+const CLOSE_REASONS = ["Дорого","Нецелевой","Товар не в наличии","Нет размера","Рассрочка/кредит","Реакция эмодзи/отметка","Не отвечает 7 дн","Тест"];
+const TEST_REASON = "Тест";
+
+// ============================ УТИЛИТЫ ============================
+const fmtN = n => (n||0).toLocaleString("ru-RU");
+const fmtM = n => (n||0).toLocaleString("ru-RU") + " ₸";
+const pct = (a,b) => b>0 ? (100*a/b) : 0;
+const fmtP = x => x.toFixed(1).replace(".",",") + "%";
+function dayKey(ts){ const d=new Date(ts*1000); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
+function chOf(tags){ if(!tags) return null; for(const c of CHANNELS){ for(const t of tags){ if(IGNORE_TAG(t)) continue; if(c.match(t)) return c.key; } } return null; }
+function hasTag(tags,re){ return tags && tags.some(t=>re.test(t)); }
+
+let DATA=null, LEADS=null, EVByLead=null;
+
+// Реконструкция: этап сделки на момент времени T (unix сек)
+function stageAt(lead, T){
+  const evs = EVByLead[lead.id] || [];
+  // события отсортированы по at возр.
+  let stage = null;
+  // если есть события: до первого — value_before первого; иначе идём по to
+  for(const e of evs){
+    if(e.at <= T){ stage = e.to; }
+    else { if(stage===null) stage = (e.from!=null? e.from : null); break; }
+  }
+  if(stage===null){
+    // нет применимых событий
+    if(evs.length && evs[0].at>T){ stage = evs[0].from!=null?evs[0].from:null; }
+    if(stage===null) stage = (lead.created<=T) ? (evs.length? (evs[0].from!=null?evs[0].from:ST.UNSORTED) : lead.status) : null;
+  }
+  // если сделка ещё не создана на T
+  if(lead.created>T) return null;
+  return stage;
+}
+
+// ============================ РАСЧЁТ ЗА ПЕРИОД ============================
+function compute(A,B){ // A,B unix сек [начало, конец] включительно
+  const inP = ts => ts>=A && ts<=B;
+  // --- входящие: события перехода в Новая заявка / возвраты ---
+  const newByCh={}; CHANNELS.forEach(c=>newByCh[c.key]=0); let newOther=0, newTotal=0;
+  const ret={[ST.RET_CLOSED]:0,[ST.RET_REAL]:0,[ST.RET_IGNORE]:0,offline:0};
+  // --- движение: переходы НА этап за период ---
+  const moveTo={}; [...WORK_STAGES,ST.WON,ST.LOST].forEach(s=>moveTo[s]=0);
+  let autoClose=0; // from Ожидание -> Закрыто
+  // --- финалы ---
+  let wonCnt=0, wonSum=0, lostCnt=0;
+  const real5050={"50/50":0,"100/0":0,"не указано":0};
+  const closeBy={}; CLOSE_REASONS.forEach(r=>closeBy[r]=0); let testCnt=0;
+  // классификация продаж новые/повторные
+  let wonNew=0, wonRet=0;
+
+  for(const l of LEADS){
+    const isRet = hasTag(l.tags,/вернулся/i);
+    // --- входящие: новые и возвраты-новые-сделки по дате создания + тегам ---
+    if(inP(l.created)){
+      if(hasTag(l.tags,/вернулся с закрыт/i)) ret[ST.RET_CLOSED]++;
+      else if(hasTag(l.tags,/вернулся с реализ/i)) ret[ST.RET_REAL]++;
+      else if(!isRet){ const ch=chOf(l.tags); newTotal++; if(ch) newByCh[ch]++; else newOther++; }
+    }
+    const evs = EVByLead[l.id]||[];
+    for(const e of evs){
+      if(!inP(e.at)) continue;
+      // возвраты с игнора/оффлайна — по событию перехода (оживление той же сделки)
+      if(e.to===ST.RET_IGNORE){ if(hasTag(l.tags,/вернулся с оффлайн/i)) ret.offline++; else ret[ST.RET_IGNORE]++; }
+      if(moveTo[e.to]!==undefined && e.to!==ST.WON && e.to!==ST.LOST) moveTo[e.to]++;
+      if(e.to===ST.LOST){
+        moveTo[ST.LOST]++; lostCnt++;
+        if(e.from===ST.WAITING) autoClose++;
+        const cr=l.closeR; if(cr===TEST_REASON){ testCnt++; } else if(cr&&closeBy[cr]!==undefined){ closeBy[cr]++; }
+      }
+      if(e.to===ST.WON){
+        moveTo[ST.WON]++; wonCnt++; wonSum += (l.price||0);
+        const rr=(l.realR||""); if(/50\/50/.test(rr)) real5050["50/50"]++; else if(/100\/0/.test(rr)) real5050["100/0"]++; else real5050["не указано"]++;
+        if(hasTag(l.tags,/вернулся/i)) wonRet++; else wonNew++;
+      }
+    }
+  }
+  // исключаем Тест из продаж/конверсии — Тест уже не в closeBy; в won учитываем как есть (won не помечается тест)
+  const retTotal = ret[ST.RET_CLOSED]+ret[ST.RET_REAL]+ret[ST.RET_IGNORE]+ret.offline;
+  const inbound = newTotal + retTotal;
+
+  // --- остатки на конец периода B (накопление) ---
+  const stockAt={}; Object.keys(STAGE).forEach(s=>stockAt[s]=0);
+  let activeStock=0;
+  for(const l of LEADS){
+    const s = stageAt(l, B);
+    if(s===null) continue;
+    stockAt[s] = (stockAt[s]||0)+1;
+    if(WORK_STAGES.includes(s) || s===ST.NEW || RETURN_STAGES.includes(s)) activeStock++;
+  }
+
+  // --- когортная воронка: судьба новых заявок периода ---
+  // новые заявки = сделки с переходом в Новая заявка внутри периода
+  const cohortLeads = LEADS.filter(l => (EVByLead[l.id]||[]).some(e=>e.to===ST.NEW && inP(e.at)));
+  const cohort={total:cohortLeads.length}; COHORT_STAGES.forEach(s=>cohort[s]=0);
+  for(const l of cohortLeads){
+    const visited=new Set((EVByLead[l.id]||[]).map(e=>e.to));
+    COHORT_STAGES.forEach(s=>{ if(visited.has(s)) cohort[s]++; });
+  }
+
+  // конверсия
+  const convAll = pct(wonCnt, inbound);
+  const convNew = pct(wonNew, newTotal);
+  const convRet = pct(wonRet, retTotal);
+  const avgCheck = wonCnt>0 ? Math.round(wonSum/wonCnt) : 0;
+
+  return {A,B,newByCh,newOther,newTotal,ret,retTotal,inbound,moveTo,autoClose,
+    wonCnt,wonSum,lostCnt,real5050,closeBy,testCnt,wonNew,wonRet,
+    stockAt,activeStock,cohort,convAll,convNew,convRet,avgCheck};
+}
+
+// ============================ РЕНДЕР ============================
+function bar(v,max,color){ const w=max>0?Math.round(100*v/max):0; return `<div class="bar"><span style="width:${w}%;background:${color||'var(--accent)'}"></span></div>`; }
+
+function render(R){
+  const app=document.getElementById("app");
+  // KPI
+  let html = `<div class="kpis">
+    <div class="kpi accent"><div class="lbl">Обращения</div><div class="val">${fmtN(R.inbound)}</div>
+      <div class="hint">новые ${fmtN(R.newTotal)} · повторные ${fmtN(R.retTotal)}</div></div>
+    <div class="kpi"><div class="lbl">Продажи</div><div class="val" style="color:var(--green)">${fmtN(R.wonCnt)}</div>
+      <div class="hint">новые ${fmtN(R.wonNew)} · повт. ${fmtN(R.wonRet)}</div></div>
+    <div class="kpi"><div class="lbl">Выручка</div><div class="val">${fmtN(R.wonSum)}</div><div class="hint">₸ за период</div></div>
+    <div class="kpi"><div class="lbl">Конверсия</div><div class="val">${fmtP(R.convAll)}</div>
+      <div class="hint">нов. ${fmtP(R.convNew)} · повт. ${fmtP(R.convRet)}</div></div>
+    <div class="kpi"><div class="lbl">Средний чек</div><div class="val">${fmtN(R.avgCheck)}</div><div class="hint">₸</div></div>
+    <div class="kpi"><div class="lbl">Передано в офлайн</div><div class="val" style="color:var(--violet)">${fmtN(R.moveTo[ST.TO_OFFLINE]+R.moveTo[ST.OFFLINE])}</div>
+      <div class="hint">резерв + передали — офлайн-продажа</div></div>
+    <div class="kpi"><div class="lbl">В работе</div><div class="val">${fmtN(R.activeStock)}</div><div class="hint">активных на конец периода</div></div>
+    <div class="kpi"><div class="lbl">Закрыто</div><div class="val" style="color:var(--red)">${fmtN(R.lostCnt)}</div>
+      <div class="hint">из них авто (игнор 7дн) ${fmtN(R.autoClose)}</div></div>
+  </div>`;
+
+  // Новые по каналам
+  const maxCh = Math.max(1,...CHANNELS.map(c=>R.newByCh[c.key]));
+  html += `<div class="grid"><div class="card"><h2>📥 Новые заявки по каналам <span class="tag">${fmtN(R.newTotal)} всего</span></h2><table>
+    <tr><th>Канал</th><th class="n">Заявок</th><th>Доля</th></tr>`;
+  CHANNELS.forEach(c=>{ const v=R.newByCh[c.key]; html+=`<tr><td>${c.key}</td><td class="n">${fmtN(v)}</td><td>${bar(v,maxCh)}</td></tr>`; });
+  if(R.newOther) html+=`<tr><td class="muted">Без канала</td><td class="n">${fmtN(R.newOther)}</td><td></td></tr>`;
+  html+=`<tr class="tot"><td>Итого</td><td class="n">${fmtN(R.newTotal)}</td><td></td></tr></table></div>`;
+
+  // Повторные
+  html += `<div class="card"><h2>🔁 Повторные обращения <span class="tag">${fmtN(R.retTotal)} всего</span></h2><table>
+    <tr><th>Тип возврата</th><th class="n">Заявок</th></tr>
+    <tr><td>Вернулся с закрытых</td><td class="n">${fmtN(R.ret[ST.RET_CLOSED])}</td></tr>
+    <tr><td>Вернулся с реализовано</td><td class="n">${fmtN(R.ret[ST.RET_REAL])}</td></tr>
+    <tr><td>Вернулся с игнора</td><td class="n">${fmtN(R.ret[ST.RET_IGNORE])}</td></tr>
+    <tr><td>Вернулся с оффлайна</td><td class="n">${fmtN(R.ret.offline)}</td></tr>
+    <tr class="tot"><td>Итого</td><td class="n">${fmtN(R.retTotal)}</td></tr></table></div></div>`;
+
+  // Движение по воронке + Остатки
+  html += `<div class="grid"><div class="card"><h2>➡️ Движение за период <span class="tag">переходы на этап</span></h2><table>
+    <tr><th>Этап</th><th class="n">Переходов</th></tr>`;
+  WORK_STAGES.forEach(s=>{ html+=`<tr><td>${STAGE[s]}</td><td class="n">${fmtN(R.moveTo[s])}</td></tr>`; });
+  html+=`<tr><td class="pill g" style="display:table-cell">→ Успешно реализовано</td><td class="n">${fmtN(R.moveTo[ST.WON])}</td></tr>`;
+  html+=`<tr><td>→ Закрыто и не реализовано</td><td class="n">${fmtN(R.moveTo[ST.LOST])}</td></tr></table></div>`;
+
+  html += `<div class="card"><h2>📦 Остаток на конец периода <span class="tag">накопление</span></h2><table>
+    <tr><th>Этап</th><th class="n">Сделок</th></tr>`;
+  [ST.NEW,...WORK_STAGES].forEach(s=>{ html+=`<tr><td>${STAGE[s]}</td><td class="n">${fmtN(R.stockAt[s]||0)}</td></tr>`; });
+  html+=`<tr class="tot"><td>Итого активных</td><td class="n">${fmtN(R.activeStock)}</td></tr></table>
+    <div class="note">Включая сделки прошлых периодов, ещё не закрытые.</div></div></div>`;
+
+  // Когортная воронка
+  html += `<div class="card"><h2>🎯 Судьба новых заявок периода <span class="tag">${fmtN(R.cohort.total)} новых</span></h2>`;
+  const cmax=Math.max(1,R.cohort.total);
+  html += `<div class="funnelrow"><div class="nm">Новая заявка</div><div class="track"><span style="width:100%"></span></div><div class="vv">${fmtN(R.cohort.total)} (100%)</div></div>`;
+  COHORT_STAGES.forEach(s=>{ const v=R.cohort[s]; html+=`<div class="funnelrow"><div class="nm">${STAGE[s]}</div><div class="track"><span style="width:${pct(v,cmax)}%"></span></div><div class="vv">${fmtN(v)} (${fmtP(pct(v,cmax))})</div></div>`; });
+  html += `<div class="note">Сколько из новых заявок этого периода хотя бы раз дошли до этапа (по всей их истории, не только внутри периода).</div></div>`;
+
+  // Финалы
+  html += `<div class="grid"><div class="card"><h2>✅ Реализовано <span class="tag">${fmtN(R.wonCnt)} · ${fmtM(R.wonSum)}</span></h2><table>
+    <tr><th>Тип оплаты</th><th class="n">Сделок</th></tr>
+    <tr><td>50/50 (предоплата)</td><td class="n">${fmtN(R.real5050["50/50"])}</td></tr>
+    <tr><td>100/0 (полная)</td><td class="n">${fmtN(R.real5050["100/0"])}</td></tr>
+    <tr><td class="muted">не указано</td><td class="n">${fmtN(R.real5050["не указано"])}</td></tr>
+    <tr class="tot"><td>Средний чек</td><td class="n">${fmtN(R.avgCheck)} ₸</td></tr></table></div>`;
+
+  const maxCl=Math.max(1,...CLOSE_REASONS.filter(r=>r!==TEST_REASON).map(r=>R.closeBy[r]||0));
+  html += `<div class="card"><h2>❌ Закрыто по причинам <span class="tag">${fmtN(R.lostCnt)} всего</span></h2><table>
+    <tr><th>Причина</th><th class="n">Сделок</th><th>Доля</th></tr>`;
+  CLOSE_REASONS.filter(r=>r!==TEST_REASON).forEach(r=>{ const v=R.closeBy[r]||0; html+=`<tr><td>${r}</td><td class="n">${fmtN(v)}</td><td>${bar(v,maxCl,'var(--red)')}</td></tr>`; });
+  html+=`<tr><td class="muted">Тест (исключены)</td><td class="n muted">${fmtN(R.testCnt)}</td><td></td></tr></table>
+    <div class="note">«Не отвечает 7 дн» — автозакрытие из «Ожидание ответа» (всего авто: ${fmtN(R.autoClose)}). «Тест» исключён из конверсии.</div></div></div>`;
+
+  // Машина времени
+  html += `<div class="card"><h2>🕰️ Машина времени — снимок воронки на дату</h2>
+    <input type="date" id="snapDate" value="${dayKey(R.B)}"> <span class="muted" id="snapInfo"></span>
+    <div id="snapBox" style="margin-top:12px"></div></div>`;
+
+  html += `<div class="note" style="margin-top:4px">
+    <b>Методика.</b> Источник — события AmoCRM, не ручной отчёт. Новые заявки и возвраты «с закрытых/реализовано» считаются по дате создания сделки + тегам (так в учёт попадает WhatsApp/WZ, который создаётся сразу в «Новой заявке»); возвраты «с игнора/оффлайна» — по событию перехода. Движение, финалы — по фактам перехода в периоде; остатки и снимок — реконструкцией истории сделки. «Тест»-сделки исключены. Каналы — по тегам магазинов.
+    <br><b>Важно про конверсию.</b> «Успешно реализовано» в CRM фиксирует в основном <i>онлайн</i>-продажи (их мало), поэтому онлайн-конверсия низкая. Реальные продажи идут <i>офлайн</i> после «передали в оффлайн»/«резерв» и в CRM как продажа не отмечаются — смотрите KPI «Передано в офлайн».
+    Данные: снимок от <span id="genTime"></span>.</div>`;
+
+  app.innerHTML=html;
+  document.getElementById("genTime").textContent=new Date(DATA.generated*1000).toLocaleString("ru-RU");
+  // снимок
+  const renderSnap=(dstr)=>{
+    const T=Math.floor(new Date(dstr+"T23:59:59").getTime()/1000);
+    const cnt={}; Object.keys(STAGE).forEach(s=>cnt[s]=0);
+    for(const l of LEADS){ const s=stageAt(l,T); if(s!==null) cnt[s]=(cnt[s]||0)+1; }
+    const order=[ST.NEW,...RETURN_STAGES,...WORK_STAGES,...BLOG_STAGES,ST.WON,ST.LOST];
+    const mx=Math.max(1,...order.map(s=>cnt[s]||0));
+    let h=`<table><tr><th>Этап</th><th class="n">Сделок</th><th>Распределение</th></tr>`;
+    order.forEach(s=>{ const v=cnt[s]||0; h+=`<tr><td>${STAGE[s]}</td><td class="n">${fmtN(v)}</td><td>${bar(v,mx)}</td></tr>`; });
+    h+=`</table>`;
+    document.getElementById("snapBox").innerHTML=h;
+  };
+  document.getElementById("snapDate").addEventListener("change",e=>renderSnap(e.target.value));
+  renderSnap(dayKey(R.B));
+}
+
+// ============================ ПЕРИОДЫ / УПРАВЛЕНИЕ ============================
+let MODE="month", PERIOD_LIST=[], curIdx=0;
+function buildPeriods(mode){
+  const all=LEADS.map(l=>l.created).concat(DATA.events.map(e=>e.at));
+  const minT=Math.min(...all), maxT=Math.max(...all);
+  const list=[];
+  const mk=(a,b,label)=>list.push({a,b,label});
+  if(mode==="all"){ mk(minT,maxT,"Весь период"); }
+  else if(mode==="month"){
+    let d=new Date(minT*1000); d=new Date(d.getFullYear(),d.getMonth(),1);
+    const end=new Date(maxT*1000);
+    while(d<=end){ const a=Math.floor(d/1000); const nx=new Date(d.getFullYear(),d.getMonth()+1,1); const b=Math.floor(nx/1000)-1;
+      mk(a,b,d.toLocaleDateString("ru-RU",{month:"long",year:"numeric"})); d=nx; }
+  } else if(mode==="week"){
+    let d=new Date(minT*1000); const dow=(d.getDay()+6)%7; d=new Date(d.getFullYear(),d.getMonth(),d.getDate()-dow);
+    const end=new Date(maxT*1000);
+    while(d<=end){ const a=Math.floor(d/1000); const nx=new Date(d.getFullYear(),d.getMonth(),d.getDate()+7); const b=Math.floor(nx/1000)-1;
+      mk(a,b,"Неделя с "+d.toLocaleDateString("ru-RU",{day:"2-digit",month:"2-digit"})); d=nx; }
+  } else { // day
+    let d=new Date(maxT*1000); d=new Date(d.getFullYear(),d.getMonth(),d.getDate());
+    const start=new Date(minT*1000);
+    for(let i=0;i<92 && d>=start;i++){ const a=Math.floor(d/1000); const b=a+86399;
+      mk(a,b,d.toLocaleDateString("ru-RU",{day:"2-digit",month:"long"})); d=new Date(d.getFullYear(),d.getMonth(),d.getDate()-1); }
+  }
+  return list;
+}
+function refreshControls(){
+  const sel=document.getElementById("periodSel");
+  sel.innerHTML=PERIOD_LIST.map((p,i)=>`<option value="${i}">${p.label}</option>`).join("");
+  sel.value=curIdx;
+}
+function run(){
+  const p=PERIOD_LIST[curIdx]; const R=compute(p.a,p.b); render(R);
+}
+function setMode(m){
+  MODE=m; PERIOD_LIST=buildPeriods(m);
+  curIdx = (m==="day"||m==="week") ? 0 : PERIOD_LIST.length-1; // последний месяц / первый день(=сегодня)
+  refreshControls(); run();
+}
+
+// ============================ ЗАГРУЗКА ============================
+fetch("data.json").then(r=>{ if(!r.ok) throw new Error(r.status); return r.json(); }).then(d=>{
+  DATA=d; LEADS=d.leads;
+  EVByLead={}; d.events.forEach(e=>{ (EVByLead[e.lead]=EVByLead[e.lead]||[]).push(e); });
+  Object.values(EVByLead).forEach(a=>a.sort((x,y)=>x.at-y.at));
+  document.getElementById("meta").textContent=`${fmtN(LEADS.length)} сделок · ${fmtN(d.events.length)} событий · снимок ${new Date(d.generated*1000).toLocaleDateString("ru-RU")}`;
+  // вставить селектор периода в controls
+  const ctr=document.createElement("div"); ctr.className="controls";
+  ctr.innerHTML=`<span class="muted">Период:</span> <select id="periodSel"></select>`;
+  document.querySelector(".wrap").insertBefore(ctr, document.getElementById("app"));
+  document.getElementById("periodSel").addEventListener("change",e=>{ curIdx=+e.target.value; run(); });
+  document.querySelectorAll("#modeSeg button").forEach(b=>b.addEventListener("click",()=>{
+    document.querySelectorAll("#modeSeg button").forEach(x=>x.classList.remove("on"));
+    b.classList.add("on"); setMode(b.dataset.mode);
+  }));
+  setMode("month");
+}).catch(e=>{
+  document.getElementById("app").innerHTML=`<div class="err">Не удалось загрузить data.json (${e.message}).<br>Запусти локальный сервер: <code>node scripts/static-server.cjs</code> в корне репозитория и открой страницу через http://localhost.</div>`;
+});
+</script>
+</body>
+</html>
