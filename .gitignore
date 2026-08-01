@@ -10,3 +10,14 @@ Promt.md
 secrets.*
 .worktrees/
 .superpowers/
+
+# Пароли и ключи — никогда в репозиторий
+.env
+.env.*
+!.env.example
+
+# Пересобираемое
+node_modules/
+
+# Временные файлы разбора (мусор, не работа)
+tmp_*
